@@ -19,6 +19,37 @@ sap.ui.define([
 
             this.getView().setModel(oModel);
         },
+        onCancelDialog: function () {
+            this._oDialog.close();
+        },
+        onDateSelect: function (oEvent) {
+            const aSelectedDates = oEvent.getSource().getSelectedDates();
+            if (aSelectedDates.length > 0) {
+                if (!this._oDialog) {
+                    this._oDialog = sap.ui.xmlfragment("sumit.view.BookingDialog", this);
+                    this.getView().addDependent(this._oDialog);
+                }
+
+            this._oDialog.open();        
+        }
+        },
+        onSubmitBooking: function () {
+
+            const oRoomType = sap.ui.getCore().byId("dlgRoomType");
+            const sRoomType = oRoomType.getSelectedKey();
+
+            if (!sRoomType) {
+                oRoomType.setValueState("Error");
+                oRoomType.setValueStateText("Room Type is required");
+                return;
+            }
+
+            oRoomType.setValueState("None");
+
+            sap.m.MessageToast.show("Booking Created");
+
+            this._oDialog.close();
+        },
 
         onRoomTypeChange: function (oEvent) {
             const oSelect = oEvent.getSource();
