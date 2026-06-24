@@ -1,0 +1,67 @@
+<mvc:View
+    controllerName="sumit.controller.Dashboard"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:unified="sap.ui.unified"
+    xmlns:l="sap.ui.layout">
+
+    <HBox width="100%">
+
+        <!-- LEFT PANEL -->
+        <VBox width="260px" class="sapUiSmallMargin" style="background:#f4f4f4;padding:10px">
+
+            <Title text="Booking" level="H4"/>
+
+            <Label text="Subsidiary :" />
+            <Select id="subsidiary">
+                <items>
+                    <core:Item key="CIL" text="CIL"/>
+                </items>
+            </Select>
+
+            <Label text="Area :" />
+            <Select id="area">
+                <items>
+                    <core:Item key="HQ" text="CIL HQ"/>
+                </items>
+            </Select>
+
+            <Label text="Unit :" />
+            <Select id="unit">
+                <items>
+                    <core:Item key="HQ" text="CIL HQ"/>
+                </items>
+            </Select>
+
+            <Label text="Room Type *" required="true"/>
+            <Select id="roomType" change="onRoomTypeChange">
+                <items>
+                    <core:Item key="" text="--Select--"/>
+                    <core:Item key="MEETING" text="Meeting Room"/>
+                    <core:Item key="CONFERENCE" text="Conference Room"/>
+                </items>
+            </Select>
+
+            <Button
+                id="filterBtn"
+                text="Filter"
+                type="Emphasized"
+                press="onFilterPress"
+                class="sapUiSmallMarginTop"/>
+
+        </VBox>
+
+        <!-- RIGHT CALENDAR -->
+        <VBox width="100%" class="sapUiSmallMargin">
+
+    <unified:Calendar
+        id="calendar"
+        width="100%"
+        select="onDateSelect" />
+
+</VBox>
+
+    </HBox>
+
+</mvc:View>
