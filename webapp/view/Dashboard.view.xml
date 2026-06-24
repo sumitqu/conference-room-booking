@@ -6,7 +6,7 @@
     xmlns:unified="sap.ui.unified"
     xmlns:l="sap.ui.layout">
 
-    <HBox width="100%">
+    <HBox width="100%" height="100%" class="sapUiSmallMargin">
 
         <!-- LEFT PANEL -->
         <VBox width="260px" class="sapUiSmallMargin" style="background:#f4f4f4;padding:10px">
@@ -53,15 +53,23 @@
         </VBox>
 
         <!-- RIGHT CALENDAR -->
-        <VBox width="100%" class="sapUiSmallMargin">
+        <VBox width="100%" height="100%" class="sapUiSmallMargin">
 
-    <unified:Calendar
-        id="calendar"
-        width="100%"
-        select="onDateSelect" />
+            <unified:Calendar
+                id="calendar"
+                width="100%"
+                select="onDateSelect"
+                specialDates="{/bookings}">
 
-</VBox>
+                <unified:specialDates>
+                    <unified:DateTypeRange
+                        startDate="{date}"
+                        type="{type}"
+                        tooltip="{= 'Room: ' + ${roomType} + '\nStatus: ' + ${status} }"/>
+                </unified:specialDates>
+            </unified:Calendar>
 
+        </VBox>
     </HBox>
 
 </mvc:View>
