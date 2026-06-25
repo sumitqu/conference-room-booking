@@ -21,6 +21,12 @@
 
             <Label text="Description"/>
             <TextArea id="dlgDesc"/>
+            
+    <Label text="Time"/>
+    <TimePicker 
+        id="dlgTime"
+        displayFormat="HH:mm"
+        valueFormat="HH:mm"/>
 
         </VBox>
 

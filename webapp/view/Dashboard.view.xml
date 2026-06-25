@@ -63,7 +63,7 @@
 
                 <unified:specialDates>
                     <unified:DateTypeRange
-                        startDate="{date}"
+                        startDate="{path: 'date', formatter: '.formatDate'}"
                         type="{type}"
                         tooltip="{= 'Room: ' + ${roomType} + '\nStatus: ' + ${status} }"/>
                 </unified:specialDates>

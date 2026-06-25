@@ -16,10 +16,18 @@
         <List items="{/}">
             <items>
                 <StandardListItem
-                    title="{roomType}"
-                    description="Status: {status}" />
+                    title="{title}"
+                    description="{= ${roomType} + ' | ' + ${time} + ' | ' + ${status} }"/>
             </items>
         </List>
+
+        <footer>
+            <Toolbar>
+                <Button text="Create Booking" press="onCreateFromPopover"/>
+                <ToolbarSpacer/>
+                <Button text="Close" press="onClosePopover"/>
+            </Toolbar>
+        </footer>
 
     </Popover>
 
