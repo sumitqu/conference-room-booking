@@ -81,32 +81,36 @@
       ]
     },
     "routing": {
-  "config": {
-    "routerClass": "sap.m.routing.Router",
-    "viewType": "XML",
-    "viewPath": "sumit.view",
-    "controlId": "app",
-    "controlAggregation": "pages",
-    "async": true
-  },
-  "routes": [
-    {
-      "pattern": "",
-      "name": "dashboard",
-      "target": "dashboard"
-    }
-  ],
-  "targets": {
-    "dashboard": {
-      "viewName": "Dashboard"
-    }
-  }
-},
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "viewType": "XML",
+        "viewPath": "sumit.view",
+        "controlId": "app",
+        "controlAggregation": "pages",
+        "async": true
+      },
+      "routes": [
+        {
+          "pattern": "",
+          "name": "dashboard",
+          "target": "dashboard"
+        }
+      ],
+      "targets": {
+        "dashboard": {
+          "viewName": "Dashboard"
+        }
+      }
+    },
     "rootView": {
       "viewName": "sumit.view.App",
       "type": "XML",
       "id": "App",
       "async": true
     }
+  },
+  "sap.cloud": {
+    "public": true,
+    "service": "nwproductsdata"
   }
 }

@@ -59,13 +59,13 @@
                 id="calendar"
                 width="100%"
                 select="onDateSelect"
-                specialDates="{/bookings}">
+                specialDates="{/calendarDates}">
 
                 <unified:specialDates>
                     <unified:DateTypeRange
                         startDate="{path: 'date', formatter: '.formatDate'}"
                         type="{type}"
-                        tooltip="{= 'Room: ' + ${roomType} + '\nStatus: ' + ${status} }"/>
+                        tooltip="{tooltip}"/>
                 </unified:specialDates>
             </unified:Calendar>
 

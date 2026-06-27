@@ -1,0 +1,16 @@
+_schema-version: "3.2"
+ID: nwproductsdata
+description: Booking Management System
+version: 0.0.1
+modules:
+- name: nwproductsdata-approuter
+  type: approuter.nodejs
+  path: approuter
+  build-parameters:
+    builder: npm
+  parameters:
+    memory: 128M
+    buildpack: nodejs_buildpack
+resources: []
+parameters:
+  enable-parallel-deployments: true

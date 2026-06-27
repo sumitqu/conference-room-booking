@@ -15,12 +15,45 @@
 
         <List items="{/}">
             <items>
-                <StandardListItem
-                    title="{title}"
-                    description="{= ${roomType} + ' | ' + ${time} + ' | ' + ${status} }"/>
+
+                <CustomListItem>
+                    <HBox justifyContent="SpaceBetween" alignItems="Center">
+                        <HBox alignItems="Center" wrap="NoWrap">
+
+                            <core:Icon
+                                src="{path:'status', formatter:'._getStatusIcon'}"
+                                color="{path:'status', formatter:'._getStatusColor'}"
+                                class="sapUiTinyMarginEnd" />
+
+                            <ObjectStatus
+                                text="{status}"
+                                
+                                state="{path:'status', formatter:'._getStatusState'}"
+                                class="sapUiTinyMarginEnd" />
+
+                                    <Text 
+                                        text="{title}"
+                                        wrapping="false"
+                                        class="sapUiTinyMarginEnd" />
+
+                                    <Text 
+                                        text="{= ${roomType} + ' | ' + ${time} }" 
+                                        class="sapUiTinyMarginEnd"/>
+
+                        </HBox>
+
+
+                        <Button
+                            text="Cancel"
+                            type="Negative"
+                            enabled="{= ${status} !== 'CANCELLED' &amp;&amp; ${status} !== 'APPROVED'}"
+                            press="onCancelSingleBooking" />
+
+                    </HBox>
+                </CustomListItem>
+
             </items>
         </List>
-
         <footer>
             <Toolbar>
                 <Button text="Create Booking" press="onCreateFromPopover"/>

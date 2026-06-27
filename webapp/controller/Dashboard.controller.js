@@ -14,59 +14,168 @@ sap.ui.define([
 
             const oModel = new JSONModel({
                 startDate: new Date(),
-                bookings: []
+                bookings: [],
+                calendarDates: [],
+                userRole: "Employee" // or "Manager"
             });
 
             this.getView().setModel(oModel);
         },
-        onDateSelect: function (oEvent) {
+        _updateCalendarDates: function () {
 
-    const aSelectedDates = oEvent.getSource().getSelectedDates();
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings");
 
-    if (aSelectedDates.length > 0) {
+            const oGrouped = {};
 
-        const oSelectedDate = aSelectedDates[0].getStartDate();
+            // ✅ Group bookings by date
+            aBookings.forEach(b => {
 
-        const oModel = this.getView().getModel();
-        const aBookings = oModel.getProperty("/bookings");
+                const key = new Date(b.date).toDateString();
 
-        const aMatches = aBookings.filter(b =>
-            new Date(b.date).toDateString() === oSelectedDate.toDateString()
-        );
-
-        // ✅ IF BOOKINGS EXIST → ONLY SHOW POPOVER
-        if (aMatches.length > 0) {
-            this._aSelectedBookings = aMatches;
-
-                if (!this._oPopover) {
-                    this._oPopover = sap.ui.xmlfragment(
-                        "bookingPopover",
-                        "sumit.view.BookingPopover",
-                        this
-                    );
-                    this.getView().addDependent(this._oPopover);
+                if (!oGrouped[key]) {
+                    oGrouped[key] = [];
                 }
 
-                const oTempModel = new JSONModel(aMatches);
-                this._oPopover.setModel(oTempModel);
-                this._oPopover.openBy(oEvent.getSource());
-                return;
-        }
+                oGrouped[key].push(b);
+            });
 
-        // ✅ NO BOOKINGS → OPEN DIALOG
-        if (!this._oDialog) {
-            this._oDialog = sap.ui.xmlfragment(
-                "bookingDialog",
-                "sumit.view.BookingDialog",
-                this
-            );
-            this.getView().addDependent(this._oDialog);
-        }
+            const aCalendarDates = [];
 
-        this._oDialog.open();
-    }
-}
-        ,
+            // ✅ Decide final status for each date
+            Object.keys(oGrouped).forEach(key => {
+
+                const aBookingsForDate = oGrouped[key];
+
+                const sFinalStatus = this._getPriorityStatusForDate(aBookingsForDate);
+
+                    // ✅ Build tooltip text
+                    let sTooltip = aBookingsForDate.length + " booking(s)\n";
+
+                    aBookingsForDate.sort((a, b) => (a.time || "").localeCompare(b.time || "")).forEach(b => {
+                        sTooltip += (b.time || "") + " | " + b.status + "\n";
+                    });
+
+                    aCalendarDates.push({
+                        date: aBookingsForDate[0].date,
+                        type: this._getTypeByStatus(sFinalStatus),
+                        tooltip: sTooltip   // ✅ NEW
+                    });
+
+            });
+
+            oModel.setProperty("/calendarDates", aCalendarDates);
+        },
+        onDateSelect: function (oEvent) {
+
+            const aSelectedDates = oEvent.getSource().getSelectedDates();
+
+            if (aSelectedDates.length > 0) {
+
+                const oSelectedDate = aSelectedDates[0].getStartDate();
+
+                const oModel = this.getView().getModel();
+                const aBookings = oModel.getProperty("/bookings");
+
+                const aMatches = aBookings.filter(b =>
+                    new Date(b.date).toDateString() === oSelectedDate.toDateString()
+                );
+                const aSortedMatches = aMatches.sort((a, b) =>
+                    (a.time || "").localeCompare(b.time || "")
+                );
+
+                // ✅ IF BOOKINGS EXIST → ONLY SHOW POPOVER
+                    if (aMatches.length > 0) {
+
+                        const aSortedMatches = aMatches.sort((a, b) =>
+                            (a.time || "").localeCompare(b.time || "")
+                        );
+
+                        if (!this._oPopover) {
+
+                            Fragment.load({
+                                id: this.getView().getId(),
+                                name: "sumit.view.BookingPopover",
+                                controller: this
+                            }).then(function (oPopover) {
+
+                                this._oPopover = oPopover;
+                                this.getView().addDependent(this._oPopover);
+
+                                const oTempModel = new JSONModel(aSortedMatches);
+                                this._oPopover.setModel(oTempModel);
+
+                                this._oPopover.openBy(oEvent.getSource());
+
+                            }.bind(this));
+
+                        } else {
+
+                            const oTempModel = new JSONModel(aSortedMatches);
+                            this._oPopover.setModel(oTempModel);
+
+                            this._oPopover.openBy(oEvent.getSource());
+                        }
+
+                        return;
+                    }
+
+                // ✅ NO BOOKINGS → OPEN DIALOG
+                if (!this._oDialog) {
+                    this._oDialog = sap.ui.xmlfragment(
+                        "bookingDialog",
+                        "sumit.view.BookingDialog",
+                        this
+                    );
+                    this.getView().addDependent(this._oDialog);
+                }
+
+                this._oDialog.open();
+            }
+        },
+        _getStatusState: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "Warning";
+                case "APPROVED":
+                    return "Success";
+                case "REJECTED":
+                    return "Error";
+                case "CANCELLED":
+                    return "None";
+                default:
+                    return "None";
+            }
+        },
+        _getStatusIcon: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "sap-icon://pending";
+                case "APPROVED":
+                    return "sap-icon://accept";
+                case "REJECTED":
+                    return "sap-icon://decline";
+                case "CANCELLED":
+                    return "sap-icon://cancel";
+                default:
+                    return "";
+            }
+        },
+        _getStatusColor: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "#f0ab00"; // yellow
+                case "APPROVED":
+                    return "#107e3e"; // green
+                case "REJECTED":
+                    return "#bb0000"; // red
+                case "CANCELLED":
+                    return "#6a6d70"; // grey
+                default:
+                    return "#000000";
+            }
+        },
+
         onClosePopover: function () {
             this._oPopover.close();
         },
@@ -76,6 +185,29 @@ sap.ui.define([
             if (this._oDialog) {
                 this._oDialog.close();
             }
+        },
+        onCancelSingleBooking: function (oEvent) {
+
+            const oContext = oEvent.getSource().getBindingContext();
+
+            if (!oContext) {
+                return;
+            }
+
+            const oSelectedBooking = oContext.getObject();
+
+            const oModel = this.getView().getModel();
+            const aAllBookings = oModel.getProperty("/bookings");
+
+            const index = aAllBookings.findIndex(b => b.id === oSelectedBooking.id);
+
+            if (index !== -1) {
+                aAllBookings[index].status = "CANCELLED";
+                aAllBookings[index].type = this._getTypeByStatus("CANCELLED");
+            }
+
+            oModel.setProperty("/bookings", [...aAllBookings]);
+            this._updateCalendarDates();
         },
 
         // ✅ SUBMIT
@@ -130,6 +262,7 @@ sap.ui.define([
             MessageToast.show("Booking Created");
 
             this._oDialog.close();
+            this._updateCalendarDates();
         },
 
         // ✅ FILTER VALIDATION
@@ -170,10 +303,26 @@ sap.ui.define([
                 case "REJECTED":
                     return "Type06";   // Red
                 case "CANCELLED":
-                    return "Type08";   // Pink
+                    return "Type05";   // Pink
                 default:
                     return "Type01";
             }
+        },
+        _getPriorityStatusForDate: function (aBookingsForDate) {
+
+            if (aBookingsForDate.some(b => b.status === "APPROVED")) {
+                return "APPROVED";
+            }
+
+            if (aBookingsForDate.some(b => b.status === "NEW")) {
+                return "NEW";
+            }
+
+            if (aBookingsForDate.some(b => b.status === "REJECTED")) {
+                return "REJECTED";
+            }
+
+            return "CANCELLED";
         },
         
         formatDate: function (sDate) {
