@@ -16,6 +16,7 @@ sap.ui.define([
                 startDate: new Date(),
                 bookings: [],
                 calendarDates: [],
+                selectedRoomType: "",
                 userRole: "Employee" // or "Manager"
             });
 
@@ -67,6 +68,25 @@ sap.ui.define([
             oModel.setProperty("/calendarDates", aCalendarDates);
         },
         onDateSelect: function (oEvent) {
+
+                // ✅ STEP 1: Check Room Type selection
+            const oRoomType = this.byId("roomType");
+            const sRoomType = oRoomType.getSelectedKey();
+
+            if (!sRoomType) {
+
+                // ✅ Show validation
+                oRoomType.setValueState("Error");
+                oRoomType.setValueStateText("Room Type is required");
+
+                // ✅ Show user message
+                sap.m.MessageToast.show("Please select Room Type first");
+
+                return; // ❌ STOP dialog from opening
+            }
+
+            // ✅ Reset validation if valid
+            oRoomType.setValueState("None");
 
             const aSelectedDates = oEvent.getSource().getSelectedDates();
 
@@ -132,6 +152,33 @@ sap.ui.define([
 
                 this._oDialog.open();
             }
+        },
+        onEditBooking: function (oEvent) {
+
+            const oContext = oEvent.getSource().getBindingContext();
+            const oBooking = oContext.getObject();
+
+            // ✅ store current booking
+            this._editingBooking = oBooking;
+
+            if (!this._oDialog) {
+                this._oDialog = sap.ui.xmlfragment(
+                    "bookingDialog",
+                    "sumit.view.BookingDialog",
+                    this
+                );
+                this.getView().addDependent(this._oDialog);
+            }
+
+            // ✅ prefill dialog
+            setTimeout(() => {
+                Fragment.byId("bookingDialog", "dlgRoomType").setSelectedKey(oBooking.roomType);
+                Fragment.byId("bookingDialog", "dlgTitle").setValue(oBooking.title);
+                Fragment.byId("bookingDialog", "dlgDesc").setValue(oBooking.description);
+                Fragment.byId("bookingDialog", "dlgTime").setValue(oBooking.time || "");
+            }, 100);
+
+            this._oDialog.open();
         },
         _getStatusState: function (sStatus) {
             switch (sStatus) {
@@ -255,20 +302,38 @@ sap.ui.define([
             const oModel = this.getView().getModel();
             const aBookings = oModel.getProperty("/bookings");
 
-            aBookings.push(oBooking);
+            // ✅ EDIT MODE
+            if (this._editingBooking) {
 
+                const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
+
+                if (index !== -1) {
+                    aBookings[index].roomType = sRoomType;
+                    aBookings[index].title = sTitle;
+                    aBookings[index].description = sDesc;
+                    aBookings[index].time = sTime;
+                }
+
+                this._editingBooking = null;
+
+                MessageToast.show("Booking Updated");
+
+            } else {
+
+                // ✅ CREATE MODE (your existing code)
+                aBookings.push(oBooking);
+                MessageToast.show("Booking Created");
+            }
             oModel.setProperty("/bookings", [...aBookings]);
-
-            MessageToast.show("Booking Created");
-
-            this._oDialog.close();
             this._updateCalendarDates();
+            this._oDialog.close();
         },
 
         // ✅ FILTER VALIDATION
         onRoomTypeChange: function (oEvent) {
             const oSelect = oEvent.getSource();
             const sKey = oSelect.getSelectedKey();
+            const oModel = this.getView().getModel();
 
             if (!sKey) {
                 oSelect.setValueState("Error");
@@ -276,6 +341,8 @@ sap.ui.define([
             } else {
                 oSelect.setValueState("None");
             }
+            oModel.setProperty("/selectedRoomType", sKey);
+
         },
 
         // ✅ FILTER BUTTON
@@ -330,15 +397,23 @@ sap.ui.define([
         },
         onCreateFromPopover: function () {
             if (!this._oDialog) {
-                this._oDialog = sap.ui.xmlfragment(
-                    "bookingDialog",
-                    "sumit.view.BookingDialog",
-                    this
-                );
-                this.getView().addDependent(this._oDialog);
-            }
 
-            this._oDialog.open();
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "sumit.view.BookingDialog",
+                    controller: this
+                }).then(function (oDialog) {
+
+                    this._oDialog = oDialog;
+                    this.getView().addDependent(this._oDialog);
+
+                    this._oDialog.open();
+
+                }.bind(this));
+
+            } else {
+                this._oDialog.open();
+            }
         }
     });
 });

@@ -1,37 +1,215 @@
 <core:FragmentDefinition
     xmlns="sap.m"
-    xmlns:core="sap.ui.core">
+    xmlns:core="sap.ui.core"
+    xmlns:l="sap.ui.layout"
+    xmlns:unified="sap.ui.unified"
+    xmlns:f="sap.ui.layout.form">
 
-    <Dialog title="Create Booking" draggable="true" resizable="true">
+    <Dialog
+        title="{= ${/selectedRoomType} === 'MEETING' ? 'Book Meeting Room' : 'Book Conference Room' }"
+        draggable="true"
+        resizable="true"
+        contentWidth="900px"
+        contentHeight="600px">
 
-        <VBox class="sapUiSmallMargin">
+        <IconTabBar id="bookingTabs" expandable="false">
 
-            <Label text="Room Type" required="true"/>
+            <items>
 
-            <Select id="dlgRoomType">
-                <items>
-                    <core:Item key="" text="--Select--"/>
-                    <core:Item key="MEETING" text="Meeting Room"/>
-                    <core:Item key="CONFERENCE" text="Conference Room"/>
-                </items>
-            </Select>
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 1: APPLICATION FORM -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="Application Form">
 
-            <Label text="Title"/>
-            <Input id="dlgTitle"/>
+                    <f:SimpleForm
+                        editable="true"
+                        layout="ResponsiveGridLayout"
+                        columnsL="2"
+                        columnsM="2"
+                        labelSpanL="4"
+                        labelSpanM="4"
+                        emptySpanL="0"
+                        emptySpanM="0"
+                        class="sapUiSmallMargin">
 
-            <Label text="Description"/>
-            <TextArea id="dlgDesc"/>
-            
-    <Label text="Time"/>
-    <TimePicker 
-        id="dlgTime"
-        displayFormat="HH:mm"
-        valueFormat="HH:mm"/>
+                        <!-- DATE -->
+                        <Label text="Date Of Initiation"/>
+                        <DatePicker
+                            value="{/startDate}"
+                            displayFormat="dd/MM/yyyy"
+                            editable="false"/>
 
-        </VBox>
+                        <!-- BOOKING -->
+                        <Label text="Booking Required for*"/>
+                        <Select>
+                            <items>
+                                <core:Item text="Company Secretariat"/>
+                            </items>
+                        </Select>
 
+                        <!-- ROOM -->
+                        <Label text="Conference Room*"/>
+                        <Select id="dlgRoomType">
+                            <items>
+                                <core:Item key="" text="--Select--"/>
+                                <core:Item key="Room1" text="Room 1"/>
+                            </items>
+                        </Select>
+
+                        <!-- FACILITY -->
+                        <Label text="Available Facility"/>
+                        <Input
+                            value="NO VC FACILITIES / MONITOR / PROJECTOR"
+                            editable="false"/>
+
+                        <!-- START -->
+                        <Label text="Start Date &amp; Time*"/>
+                        <HBox>
+                            <DatePicker width="60%" class="sapUiSmallMarginEnd"/>
+                            <TimePicker id="dlgTime" width="40%"/>
+                        </HBox>
+
+                        <!-- END -->
+                        <Label text="End Date &amp; Time*"/>
+                        <HBox>
+                            <DatePicker width="60%" class="sapUiSmallMarginEnd"/>
+                            <TimePicker width="40%"/>
+                        </HBox>
+
+                        <!-- CAPACITY -->
+                        <Label text="Room Capacity"/>
+                        <Input value="10" editable="false"/>
+
+                        <!-- PERSONS -->
+                        <Label text="No. Of Person Attending"/>
+                        <Input/>
+
+                        <!-- SPECIAL -->
+                        <Label text="Any Special Requirement"/>
+                        <TextArea rows="3"/>
+
+                        <!-- REASON -->
+                        <Label text="Reason For Booking"/>
+                        <TextArea rows="3"/>
+
+                        <!-- DOCUMENTS -->
+                        <Label text="Documents"/>
+                        <HBox>
+
+                            <VBox class="sapUiSmallMarginEnd">
+                                <Label text="Note Sheet"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+
+                            <VBox class="sapUiSmallMarginEnd">
+                                <Label text="Approver Document"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+
+                            <VBox>
+                                <Label text="Other Document"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+
+                        </HBox>
+
+                    </f:SimpleForm>
+
+                </IconTabFilter>
+
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 2: ACTION -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="Action To Be Taken">
+
+                    <f:SimpleForm
+                        editable="true"
+                        layout="ResponsiveGridLayout"
+                        columnsL="2"
+                        columnsM="2"
+                        class="sapUiSmallMargin">
+
+                        <!-- Action -->
+                        <Label text="Action*"/>
+                        <Select>
+                            <items>
+                                <core:Item text="Forward for Approval"/>
+                            </items>
+                        </Select>
+
+                        <!-- HOD ID -->
+                        <Label text="HOD ID*"/>
+                        <Input value="1155"/>
+
+                        <!-- HOD Name -->
+                        <Label text="HOD Name*"/>
+                        <Input value="Mukul Agarwal"/>
+
+                        <!-- Subsidiary -->
+                        <Label text="HOD Subsidiary"/>
+                        <Input value="CIL" editable="false"/>
+
+                        <!-- Area -->
+                        <Label text="HOD Area"/>
+                        <Input value="CIL HQ" editable="false"/>
+
+                        <!-- Unit -->
+                        <Label text="HOD Unit"/>
+                        <Input value="CIL HQ" editable="false"/>
+
+                        <!-- Department -->
+                        <Label text="HOD Department"/>
+                        <Input value="Company Secretariat" editable="false"/>
+
+                        <!-- Designation -->
+                        <Label text="HOD Designation"/>
+                        <Input value="Head Of Department" editable="false"/>
+
+                        <!-- Remarks -->
+                        <Label text="Remarks*"/>
+                        <TextArea rows="4" value="Forwarding for HOD's approval."/>
+
+                    </f:SimpleForm>
+
+                </IconTabFilter>
+
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 3: EMAIL -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="E-Mail Notification">
+
+                    <VBox class="sapUiSmallMargin">
+
+                        <Label text="Mail To"/>
+                        <Input value="arun@example.com"/>
+
+                        <Label text="Mail CC"/>
+                        <Input value="hod@example.com"/>
+
+                        <Label text="Mail Subject"/>
+                        <Input value="Booking of Conference Room"/>
+
+                        <Label text="Mail Body"/>
+                        <TextArea rows="6"
+                            value="Hi Sir,
+Please find the details along with this notification.
+
+Regards,
+ERP HR team CIL"/>
+
+                    </VBox>
+
+                </IconTabFilter>
+
+            </items>
+
+        </IconTabBar>
+
+        <!-- ===================================================== -->
+        <!-- ✅ FOOTER -->
+        <!-- ===================================================== -->
         <beginButton>
-            <Button text="Submit" press="onSubmitBooking"/>
+            <Button text="Submit" type="Emphasized" press="onSubmitBooking"/>
         </beginButton>
 
         <endButton>

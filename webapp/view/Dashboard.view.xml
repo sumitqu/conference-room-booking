@@ -9,7 +9,7 @@
     <HBox width="100%" height="100%" class="sapUiSmallMargin">
 
         <!-- LEFT PANEL -->
-        <VBox width="260px" class="sapUiSmallMargin" style="background:#f4f4f4;padding:10px">
+        <VBox width="260px" class="sapUiSmallMargin sapUiContentPadding">
 
             <Title text="Booking" level="H4"/>
 

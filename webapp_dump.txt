@@ -1,46 +1,4 @@
-]633;E;tree -a;c3490090-dc28-451c-9ec5-fdc2dbfe130a]633;C.
-|-- Component.js
-|-- code_structure.txt
-|-- controller
-|   |-- App.controller.js
-|   |-- Dashboard.controller.js
-|   `-- View1.controller.js
-|-- css
-|   `-- style.css
-|-- i18n
-|   `-- i18n.properties
-|-- index.html
-|-- localService
-|   `-- mainService
-|       `-- metadata.xml
-|-- manifest.json
-|-- model
-|   `-- models.js
-|-- test
-|   |-- integration
-|   |   |-- AllJourneys.js
-|   |   |-- NavigationJourney.js
-|   |   |-- arrangements
-|   |   |   `-- Startup.js
-|   |   `-- pages
-|   |       |-- App.js
-|   |       `-- View1.js
-|   `-- unit
-|       |-- AllTests.js
-|       `-- controller
-|           `-- View1.controller.js
-`-- view
-    |-- App.view.xml
-    |-- BookingDialog.fragment.xml
-    |-- BookingPopover.fragment.xml
-    |-- Dashboard.view.xml
-    `-- View1.view.xml
-
-14 directories, 23 files
-
-=== FILE CONTENTS ===
-
-------- ./Component.js -------
+===== webapp/Component.js =====
 sap.ui.define([
     "sap/ui/core/UIComponent",
     "sumit/model/models"
@@ -67,9 +25,8 @@ sap.ui.define([
         }
     });
 });
-------- ./code_structure.txt -------
 
-------- ./controller/App.controller.js -------
+===== webapp/controller/App.controller.js =====
 sap.ui.define([
   "sap/ui/core/mvc/Controller"
 ], (BaseController) => {
@@ -80,7 +37,8 @@ sap.ui.define([
       }
   });
 });
-------- ./controller/Dashboard.controller.js -------
+
+===== webapp/controller/Dashboard.controller.js =====
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
     "sap/ui/model/json/JSONModel",
@@ -425,7 +383,8 @@ sap.ui.define([
         }
     });
 });
-------- ./controller/View1.controller.js -------
+
+===== webapp/controller/View1.controller.js =====
 sap.ui.define([
     "sap/ui/core/mvc/Controller"
 ], (Controller) => {
@@ -436,9 +395,11 @@ sap.ui.define([
         }
     });
 });
-------- ./css/style.css -------
+
+===== webapp/css/style.css =====
 /* Enter your custom styles here */
-------- ./i18n/i18n.properties -------
+
+===== webapp/i18n/i18n.properties =====
 # This is the resource bundle for nwproductsdata
 
 #Texts for manifest.json
@@ -450,7 +411,8 @@ appTitle=NW products
 appDescription=The record of NW products
 #XTIT: Main view title
 title=NW products
-------- ./index.html -------
+
+===== webapp/index.html =====
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -491,7 +453,8 @@ title=NW products
 
 </body>
 </html>
-------- ./localService/mainService/metadata.xml -------
+
+===== webapp/localService/mainService/metadata.xml =====
 <?xml version="1.0" encoding="utf-8"?>
 <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
     <edmx:DataServices>
@@ -925,7 +888,8 @@ title=NW products
         </Schema>
     </edmx:DataServices>
 </edmx:Edmx>
-------- ./manifest.json -------
+
+===== webapp/manifest.json =====
 {
   "_version": "1.85.0",
   "sap.app": {
@@ -1043,7 +1007,8 @@ title=NW products
   }
 }
 
-------- ./model/models.js -------
+
+===== webapp/model/models.js =====
 sap.ui.define([
     "sap/ui/model/json/JSONModel",
     "sap/ui/Device"
@@ -1064,7 +1029,8 @@ function (JSONModel, Device) {
     };
 
 });
-------- ./test/integration/AllJourneys.js -------
+
+===== webapp/test/integration/AllJourneys.js =====
 sap.ui.define([
 	"sap/ui/test/Opa5",
 	"./arrangements/Startup",
@@ -1079,7 +1045,8 @@ sap.ui.define([
 	});
 });
 
-------- ./test/integration/NavigationJourney.js -------
+
+===== webapp/test/integration/NavigationJourney.js =====
 /*global QUnit*/
 
 sap.ui.define([
@@ -1104,7 +1071,8 @@ sap.ui.define([
 	});
 });
 
-------- ./test/integration/arrangements/Startup.js -------
+
+===== webapp/test/integration/arrangements/Startup.js =====
 sap.ui.define([
 	"sap/ui/test/Opa5"
 ], function (Opa5) {
@@ -1131,7 +1099,8 @@ sap.ui.define([
 	});
 });
 
-------- ./test/integration/pages/App.js -------
+
+===== webapp/test/integration/pages/App.js =====
 sap.ui.define([
 	"sap/ui/test/Opa5"
 ], function (Opa5) {
@@ -1161,7 +1130,8 @@ sap.ui.define([
 
 });
 
-------- ./test/integration/pages/View1.js -------
+
+===== webapp/test/integration/pages/View1.js =====
 sap.ui.define([
 	"sap/ui/test/Opa5"
 ], function (Opa5) {
@@ -1191,14 +1161,16 @@ sap.ui.define([
 
 });
 
-------- ./test/unit/AllTests.js -------
+
+===== webapp/test/unit/AllTests.js =====
 sap.ui.define([
 	"nwproductsdata/test/unit/controller/View1.controller"
 ], function () {
 	"use strict";
 });
 
-------- ./test/unit/controller/View1.controller.js -------
+
+===== webapp/test/unit/controller/View1.controller.js =====
 /*global QUnit*/
 
 sap.ui.define([
@@ -1216,7 +1188,8 @@ sap.ui.define([
 
 });
 
-------- ./view/App.view.xml -------
+
+===== webapp/view/App.view.xml =====
 <mvc:View
     controllerName="sumit.controller.App"
     displayBlock="true"
@@ -1227,7 +1200,8 @@ sap.ui.define([
 
 </mvc:View>
 
-------- ./view/BookingDialog.fragment.xml -------
+
+===== webapp/view/BookingDialog.fragment.xml =====
 <core:FragmentDefinition
     xmlns="sap.m"
     xmlns:core="sap.ui.core">
@@ -1271,7 +1245,8 @@ sap.ui.define([
     </Dialog>
 
 </core:FragmentDefinition>
-------- ./view/BookingPopover.fragment.xml -------
+
+===== webapp/view/BookingPopover.fragment.xml =====
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 
     <Popover placement="Auto" contentWidth="300px">
@@ -1340,7 +1315,8 @@ sap.ui.define([
 
 </core:FragmentDefinition>
 
-------- ./view/Dashboard.view.xml -------
+
+===== webapp/view/Dashboard.view.xml =====
 <mvc:View
     controllerName="sumit.controller.Dashboard"
     xmlns:mvc="sap.ui.core.mvc"
@@ -1416,10 +1392,12 @@ sap.ui.define([
     </HBox>
 
 </mvc:View>
-------- ./view/View1.view.xml -------
+
+===== webapp/view/View1.view.xml =====
 <mvc:View controllerName="nwproductsdata.controller.View1"
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m">
     <Page id="page" title="{i18n>title}">
     </Page>
 </mvc:View>
+

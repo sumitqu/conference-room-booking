@@ -42,7 +42,11 @@
 
                         </HBox>
 
-
+                        <Button
+                            text="Edit"
+                            type="Transparent"
+                            press="onEditBooking"
+                            enabled="{= ${status} !== 'CANCELLED'}" />
                         <Button
                             text="Cancel"
                             type="Negative"
