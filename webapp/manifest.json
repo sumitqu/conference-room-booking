@@ -96,11 +96,21 @@
           "pattern": "",
           "name": "dashboard",
           "target": "dashboard"
+        },
+        {
+          "pattern": "hod",
+          "name": "hod",
+          "target": "hod"
         }
       ],
       "targets": {
         "dashboard": {
-          "viewName": "Dashboard"
+          "viewName": "Dashboard",
+          "viewType": "XML"
+        },
+        "hod": {
+          "viewName": "HODDashboard",
+          "viewType": "XML"
         }
       }
     },

@@ -69,8 +69,7 @@
                         <!-- START -->
                             <Label text="Start Date &amp; Time*"/>
 
-                            <HBox width="100%" layoutData="sap.ui.layout.GridData:{span:'L12 M12 S12'}">
-
+                            <HBox width="100%">
                                 <DatePicker
                                     value="{/booking/date}"
                                     width="70%"
@@ -95,7 +94,8 @@
 
                             <TimePicker
                                 width="35%"
-                                value="{/booking/endTime}"/>
+                                value="{/booking/endTime}"
+                                class="sapUiSmallMarginEnd"/>
 
                         </HBox>
 

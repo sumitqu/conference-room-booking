@@ -12,27 +12,10 @@ sap.ui.define([
         // ✅ INIT
         onInit: function () {
 
-        const oModel = new JSONModel({
-            startDate: new Date(),
-            bookings: [],
-            selectedRoomType: "",
 
-            // ✅ NEW: room master
-            rooms: {
-                MEETING: [
-                    { key: "M1", text: "Meeting Room 1" },
-                    { key: "M2", text: "Meeting Room 2" }
-                ],
-                CONFERENCE: [
-                    { key: "C1", text: "Conference Room 1" },
-                    { key: "C2", text: "Conference Room 2" }
-                ]
-            },
-
-            booking: {}
-        });
-
+            const oModel = this.getOwnerComponent().getModel()
             this.getView().setModel(oModel);
+           
         },
         _updateCalendarDates: function () {
 
@@ -79,110 +62,118 @@ sap.ui.define([
 
             oModel.setProperty("/calendarDates", aCalendarDates);
         },
-        onDateSelect: function (oEvent) {
+onDateSelect: function (oEvent) {
 
-                // ✅ STEP 1: Check Room Type selection
-            const oRoomType = this.byId("roomType");
-            const sRoomType = oRoomType.getSelectedKey();
+    // ✅ STEP 1: Validate Room Type
 
-            if (!sRoomType) {
+    const oRoomType = this.byId("roomType");
+    const sRoomType = oRoomType.getSelectedKey(); 
 
-                // ✅ Show validation
-                oRoomType.setValueState("Error");
-                oRoomType.setValueStateText("Room Type is required");
 
-                // ✅ Show user message
-                sap.m.MessageToast.show("Please select Room Type first");
+    if (!sRoomType) {
+        oRoomType.setValueState("Error");
+        oRoomType.setValueStateText("Room Type is required");
+        sap.m.MessageToast.show("Please select Room Type first");
+        return;
+    }
 
-                return; // ❌ STOP dialog from opening
+    oRoomType.setValueState("None");
+
+    const aSelectedDates = oEvent.getSource().getSelectedDates();
+
+    if (aSelectedDates.length === 0) {
+        return;
+    }
+
+    // ✅ STEP 2: Get Selected Date
+    const oSelectedDate = aSelectedDates[0].getStartDate();
+
+    const oModel = this.getView().getModel();
+    oModel.setProperty("/booking/date", oSelectedDate);
+
+    const aBookings = oModel.getProperty("/bookings") || [];
+
+
+
+    // ✅ Step A: find ALL bookings for that date
+    const aAllMatches = aBookings.filter(b =>
+        new Date(b.date).toDateString() === oSelectedDate.toDateString()
+    );
+
+    // ✅ Step B: apply view filter
+    const sView = oModel.getProperty("/currentView");
+
+    const aMatches = aAllMatches.filter(b => {
+
+        if (sView === "EMPLOYEE") return true;
+        if (sView === "HOD") return true;
+        if (sView === "ADMIN") return b.status === "HOD_APPROVED";
+
+        return false;
+    });
+
+    // ✅ STEP 4: SORT
+    const aSortedMatches = [...aMatches].sort((a, b) =>
+        (a.startTime || "").localeCompare(b.startTime || "")
+    );
+
+    // ✅ STEP 5: IF BOOKINGS EXIST → SHOW POPOVER
+    if (aAllMatches.length > 0) {
+
+        // ✅ Safe destroy (fix corrupted popover)
+        if (this._oPopover && this._oPopover.destroy) {
+            this._oPopover.destroy();
+        }
+        this._oPopover = null;
+
+        // ✅ Create new popover
+        Fragment.load({
+            id: this.getView().getId(),
+            name: "sumit.view.BookingPopover",
+            controller: this
+        }).then(function (oPopover) {
+
+            this._oPopover = oPopover;
+            this.getView().addDependent(this._oPopover);
+
+            const oTempModel = new JSONModel(aSortedMatches);
+            this._oPopover.setModel(oTempModel);
+
+            const oDomRef = oEvent.getParameter("domRef");
+
+            if (oDomRef) {
+                this._oPopover.openBy(oDomRef);
+            } else {
+                this._oPopover.openBy(oEvent.getSource());
             }
 
-            // ✅ Reset validation if valid
-            oRoomType.setValueState("None");
+        }.bind(this));
 
-            const aSelectedDates = oEvent.getSource().getSelectedDates();
+        return;
+    }
 
-            if (aSelectedDates.length > 0) {
+    // ✅ STEP 6: NO BOOKINGS → OPEN DIALOG
+    if (!this._oDialog) {
+        this._oDialog = sap.ui.xmlfragment(
+            "bookingDialog",
+            "sumit.view.BookingDialog",
+            this
+        );
+        this.getView().addDependent(this._oDialog);
+    }
 
-                const oSelectedDate = aSelectedDates[0].getStartDate();
+    // ✅ Initialize booking object
+    oModel.setProperty("/booking", {
+        date: oSelectedDate,
+        roomType: sRoomType,
+        startTime: "",
+        endTime: "",
+        description: "",
+        persons: ""
+    });
 
-                const oModel = this.getView().getModel();
-                oModel.setProperty("/booking/date", oSelectedDate);
-
-                const aBookings = oModel.getProperty("/bookings");
-
-                const aMatches = aBookings.filter(b =>
-                    new Date(b.date).toDateString() === oSelectedDate.toDateString()
-                );
-                const aSortedMatches = [...aMatches].sort((a, b) =>
-                    (a.startTime || "").localeCompare(b.startTime || "")
-                );
-
-                // ✅ IF BOOKINGS EXIST → ONLY SHOW POPOVER
-                    if (aMatches.length > 0) {
-
-                        if (!this._oPopover) {
-
-                            Fragment.load({
-                                id: this.getView().getId(),
-                                name: "sumit.view.BookingPopover",
-                                controller: this
-                            }).then(function (oPopover) {
-
-                                this._oPopover = oPopover;
-                                this.getView().addDependent(this._oPopover);
-
-                                const oTempModel = new JSONModel(aSortedMatches);
-                                this._oPopover.setModel(oTempModel);
-
-                                const oDomRef = oEvent.getParameter("domRef");
-
-                                if (oDomRef) {
-                                    this._oPopover.openBy(oDomRef);
-                                } else {
-                                    this._oPopover.openBy(oEvent.getSource()); // fallback
-                                }
-
-                            }.bind(this));
-
-                        } else {
-
-                            const oTempModel = new JSONModel(aSortedMatches);
-                            this._oPopover.setModel(oTempModel);
-
-                            const oDomRef = oEvent.getParameter("domRef");
-
-                                if (oDomRef) {
-                                    this._oPopover.openBy(oDomRef);
-                                } else {
-                                    this._oPopover.openBy(oEvent.getSource()); // fallback
-                                }
-                        }
-
-                        return;
-                    }
-
-                // ✅ NO BOOKINGS → OPEN DIALOG
-                if (!this._oDialog) {
-                    this._oDialog = sap.ui.xmlfragment(
-                        "bookingDialog",
-                        "sumit.view.BookingDialog",
-                        this
-                    );
-                    this.getView().addDependent(this._oDialog);
-                }
-                oModel.setProperty("/booking", {
-                    date: oSelectedDate,
-                    roomType: sRoomType,
-                    startTime: "",
-                    endTime: "",
-                    description: "",
-                    persons: ""
-                });
-
-                this._oDialog.open();
-            }
-        },
+    this._oDialog.open();
+},
         onEditBooking: function (oEvent) {
 
             const oContext = oEvent.getSource().getBindingContext();
@@ -272,179 +263,225 @@ sap.ui.define([
             }
 
             const oSelectedBooking = oContext.getObject();
-
             const oModel = this.getView().getModel();
-            const aAllBookings = oModel.getProperty("/bookings");
+            const aBookings = oModel.getProperty("/bookings");
 
-            const index = aAllBookings.findIndex(b => b.id === oSelectedBooking.id);
+            const index = aBookings.findIndex(b => b.id === oSelectedBooking.id);
 
             if (index !== -1) {
-                aAllBookings[index].status = "CANCELLED";
-                aAllBookings[index].type = this._getTypeByStatus("CANCELLED");
+
+                aBookings[index].status = "CANCELLED";
+                aBookings[index].currentStage = "COMPLETED";
+                aBookings[index].type = this._getTypeByStatus("CANCELLED");
+
+                aBookings[index].history.push({
+                    role: "EMPLOYEE",
+                    action: "CANCELLED",
+                    by: "CURRENT_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Cancelled by user"
+                });
             }
 
-            oModel.setProperty("/bookings", [...aAllBookings]);
+            oModel.setProperty("/bookings", [...aBookings]);
             this._updateCalendarDates();
         },
 
-        // ✅ SUBMIT
-            onSubmitBooking: function () {
+ onSubmitBooking: function () {
 
-                console.log("Submit clicked");
+    console.log("Submit clicked");
 
-                const oModel = this.getView().getModel();
-                const oBookingData = oModel.getProperty("/booking") || {};
+    const oModel = this.getView().getModel();
+    const oBookingData = oModel.getProperty("/booking") || {};
 
-                console.log("Booking Data:", oBookingData);
+    const sRoomType = oBookingData.roomType;
+    const sDate = oBookingData.date;
+    const sStartTime = oBookingData.startTime;
+    const sEndTime = oBookingData.endTime;
+    const sDesc = oBookingData.description || "";
+    const sPersons = oBookingData.persons || "";
 
-                const sRoomType = oBookingData.roomType;
-                const sDate = oBookingData.date;
-                const sStartTime = oBookingData.startTime;
-                const sEndTime = oBookingData.endTime;
-                const sDesc = oBookingData.description || "";
-                const sPersons = oBookingData.persons || "";
+    // ✅ FIXED HELPER FUNCTION
+    const toMinutes = (timeStr) => {
 
-                // ✅ GET CONTROL (for validation UI)
-                const oRoomType = sap.ui.core.Fragment.byId(
-                    this.getView().getId(),
-                    "dlgRoomType"
-                );
+        if (!timeStr) return 0;
 
-                // ✅ VALIDATION 1: Room Type
-                if (!sRoomType) {
-                    if (oRoomType) {
-                        oRoomType.setValueState("Error");
-                        oRoomType.setValueStateText("Room Type is required");
-                    }
-                    sap.m.MessageToast.show("Room Type is required");
-                    return;
-                }
+        // ✅ FIX: handle UI5 weird space
+        timeStr = timeStr.replace(/\u202f/g, " ").trim();
 
-                // ✅ VALIDATION 2: Date
-                if (!sDate) {
-                    sap.m.MessageToast.show("Date is required");
-                    return;
-                }
-                // ✅ VALIDATION 3: Past date check
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
+        if (timeStr.includes("AM") || timeStr.includes("PM")) {
 
-                const bookingDate = new Date(sDate);
-                bookingDate.setHours(0, 0, 0, 0);
+            const [time, modifier] = timeStr.split(" ");
+            let [hours, minutes] = time.split(":");
 
-                if (bookingDate < today) {
-                    sap.m.MessageToast.show("Cannot book for past dates");
-                    return;
-                }
-                // ✅ VALIDATION 4: Past time (only for today)
-                const now = new Date();
+            hours = parseInt(hours, 10);
+            minutes = parseInt(minutes, 10);
 
-                if (bookingDate.getTime() === today.getTime()) {
+            if (modifier === "PM" && hours !== 12) {
+                hours += 12;
+            }
 
-                    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-                    const startMinutes = toMinutes(sStartTime);
+            if (modifier === "AM" && hours === 12) {
+                hours = 0;
+            }
 
-                    if (startMinutes < currentMinutes) {
-                        sap.m.MessageToast.show("Cannot book for past time");
-                        return;
-                    }
-                }
-                // ✅ VALIDATION 3: Time
-                if (!sStartTime || !sEndTime) {
-                    sap.m.MessageToast.show("Start and End time are required");
-                    return;
-                }
+            return hours * 60 + minutes;
+        }
 
-                // ✅ VALIDATION 4: Time logic
-                const toMinutes = (timeStr) => {
+        const parts = timeStr.split(":");
+        return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    };
 
-                    const oDate = new Date(`1970-01-01T${timeStr}`);
+    // ✅ GET CONTROL
+    const oRoomTypeCtrl = sap.ui.core.Fragment.byId(
+        this.getView().getId(),
+        "dlgRoomType"
+    );
 
-                    if (!isNaN(oDate)) {
-                        return oDate.getHours() * 60 + oDate.getMinutes();
-                    }
+    // ✅ VALIDATION 1
+    if (!sRoomType) {
+        if (oRoomTypeCtrl) {
+            oRoomTypeCtrl.setValueState("Error");
+            oRoomTypeCtrl.setValueStateText("Room Type is required");
+        }
+        sap.m.MessageToast.show("Room Type is required");
+        return;
+    }
 
-                    // fallback
-                    const parts = timeStr.split(":");
-                    return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-                };
+    // ✅ VALIDATION 2
+    if (!sDate) {
+        sap.m.MessageToast.show("Date is required");
+        return;
+    }
 
-                if (toMinutes(sStartTime) >= toMinutes(sEndTime)) {
-                    sap.m.MessageToast.show("End time must be greater than Start time");
-                    return;
-                }
-                
+    // ✅ VALIDATION 3
+    if (!sStartTime || !sEndTime) {
+        sap.m.MessageToast.show("Start and End time are required");
+        return;
+    }
+
+    // ✅ DATE CHECK
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const bookingDate = new Date(sDate);
+    bookingDate.setHours(0, 0, 0, 0);
+
+    if (bookingDate < today) {
+        sap.m.MessageToast.show("Cannot book for past dates");
+        return;
+    }
+
+    // ✅ TIME CHECK (TODAY)
+    const now = new Date();
+
+    if (bookingDate.getTime() === today.getTime()) {
+
+        const currentMinutes = now.getHours() * 60 + now.getMinutes();
+        const startMinutes = toMinutes(sStartTime);
+
+        console.log("NOW:", currentMinutes);
+        console.log("START:", startMinutes);
+
+        if (startMinutes < currentMinutes) {
+            sap.m.MessageToast.show("Cannot book for past time");
+            return;
+        }
+    }
+
+    // ✅ TIME RANGE VALIDATION
+    if (toMinutes(sStartTime) >= toMinutes(sEndTime)) {
+        sap.m.MessageToast.show("End time must be greater than Start time");
+        return;
+    }
+
+    // ✅ RESET ERROR
+    if (oRoomTypeCtrl) {
+        oRoomTypeCtrl.setValueState("None");
+    }
+
+    const aBookings = oModel.getProperty("/bookings") || [];
+
+    // ✅ BOOKING OBJECT
+    const oBooking = {
+        id: Date.now().toString(),
+        roomType: sRoomType,
+        date: sDate,
+        startTime: sStartTime,
+        endTime: sEndTime,
+        title: "Booking",
+        description: sDesc,
+        persons: sPersons,
+        status: "NEW",
+        currentStage: "HOD",
+        type: this._getTypeByStatus("NEW"),
+        createdBy: "CURRENT_USER",
+        createdOn: new Date().toISOString(),
+        history: [
+            {
+                role: "EMPLOYEE",
+                action: "CREATED",
+                by: "CURRENT_USER",
+                date: new Date().toISOString(),
+                remarks: ""
+            }
+        ]
+    };
+
+    // ✅ CONFLICT CHECK
+    const bConflict = this._isTimeConflict(oBooking, aBookings);
+
+    if (bConflict) {
+        sap.m.MessageBox.error("This room is already booked for the selected time.");
+        return;
+    }
+
+    // ✅ EDIT / CREATE
+    if (this._editingBooking) {
+
+        const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
+
+        if (index !== -1) {
+            aBookings[index] = { ...aBookings[index], ...oBooking };
+        }
+
+        this._editingBooking = null;
+        sap.m.MessageToast.show("Booking Updated");
+
+    } else {
+
+        aBookings.push(oBooking);
+        sap.m.MessageToast.show("Booking Created");
+    }
+
+    // ✅ SAVE
+    oModel.setProperty("/bookings", [...aBookings]);
+
+    // ✅ RESET
+    oModel.setProperty("/booking", {});
+
+    // ✅ REFRESH
+    this._updateCalendarDates();
+
+    // ✅ CLOSE
+    this._oDialog.close();
+},
+onViewChange: function (oEvent) {
+
+    const sKey = oEvent.getParameter("item").getKey();
+
+    console.log("Selected:", sKey);   // ✅ ADD THIS
+
+    const oRouter = sap.ui.core.UIComponent.getRouterFor(this);
+
+    if (sKey === "HOD") {
+        console.log("Navigating to HOD");   // ✅ ADD THIS
+        oRouter.navTo("hod");
+    }
+},
 
 
-                // ✅ RESET ROOM FIELD ERROR
-                if (oRoomType) {
-                    oRoomType.setValueState("None");
-                }
 
-                const aBookings = oModel.getProperty("/bookings") || [];
-
-                // ✅ BUILD BOOKING OBJECT
-                const oBooking = {
-                    id: Date.now().toString(),
-
-                    roomType: sRoomType,
-                    date: sDate,
-
-                    startTime: sStartTime,
-                    endTime: sEndTime,
-
-                    title: "Booking",
-                    description: sDesc,
-                    persons: sPersons,
-
-                    status: "NEW",
-                    type: this._getTypeByStatus("NEW"),
-
-                    createdBy: "CURRENT_USER",
-                    createdOn: new Date().toISOString()
-                };
-
-                // ✅ TIME CONFLICT CHECK
-                const bConflict = this._isTimeConflict(oBooking, aBookings);
-
-                if (bConflict) {
-                    sap.m.MessageBox.error("This room is already booked for the selected time.");
-                    return;
-                }
-
-                // ✅ EDIT MODE
-                if (this._editingBooking) {
-
-                    const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
-
-                    if (index !== -1) {
-                        aBookings[index] = { ...aBookings[index], ...oBooking };
-                    }
-
-                    this._editingBooking = null;
-
-                    sap.m.MessageToast.show("Booking Updated");
-
-                } else {
-
-                    // ✅ CREATE MODE
-                    aBookings.push(oBooking);
-
-                    sap.m.MessageToast.show("Booking Created");
-                }
-
-                // ✅ UPDATE MODEL
-                oModel.setProperty("/bookings", [...aBookings]);
-
-                // ✅ RESET FORM (IMPORTANT)
-                oModel.setProperty("/booking", {});
-
-                // ✅ REFRESH CALENDAR
-                this._updateCalendarDates();
-
-                // ✅ CLOSE DIALOG
-                this._oDialog.close();
-            },
 
             _isTimeConflict: function (newBooking, allBookings) {
 
@@ -485,6 +522,120 @@ sap.ui.define([
                     return (existingStart < newEnd && existingEnd > newStart);
                 });
             },
+
+
+            onApproveBooking: function (oEvent) {
+
+            const oContext = oEvent.getSource().getBindingContext();
+            const oBooking = oContext.getObject();
+
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings");
+
+            const index = aBookings.findIndex(b => b.id === oBooking.id);
+
+            if (index === -1) {
+                return;
+            }
+
+            // ✅ HOD Approval
+            if (oBooking.status === "NEW") {
+
+                aBookings[index].status = "HOD_APPROVED";
+                aBookings[index].currentStage = "ADMIN";
+
+                aBookings[index].history.push({
+                    role: "HOD",
+                    action: "APPROVED",
+                    by: "HOD_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Approved by HOD"
+                });
+
+            } 
+            // ✅ ADMIN Approval (FINAL)
+            else if (oBooking.status === "HOD_APPROVED") {
+
+                aBookings[index].status = "ADMIN_APPROVED";
+                aBookings[index].currentStage = "COMPLETED";
+
+                aBookings[index].history.push({
+                    role: "ADMIN",
+                    action: "APPROVED",
+                    by: "ADMIN_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Final approval by Admin"
+                });
+            } 
+            else {
+                return; // 🚫 block invalid state
+            }
+
+            // ✅ Update color
+            aBookings[index].type = this._getTypeByStatus("APPROVED");
+
+            // ✅ Update model
+            oModel.setProperty("/bookings", [...aBookings]);
+
+            // ✅ Refresh calendar
+            this._updateCalendarDates();
+        },
+        onRejectBooking: function (oEvent) {
+
+        const oContext = oEvent.getSource().getBindingContext();
+        const oBooking = oContext.getObject();
+
+        const oModel = this.getView().getModel();
+        const aBookings = oModel.getProperty("/bookings");
+
+        const index = aBookings.findIndex(b => b.id === oBooking.id);
+
+        if (index === -1) {
+            return;
+        }
+
+        // ✅ HOD Reject
+        if (oBooking.status === "NEW") {
+
+            aBookings[index].status = "REJECTED";
+            aBookings[index].currentStage = "COMPLETED";
+
+            aBookings[index].history.push({
+                role: "HOD",
+                action: "REJECTED",
+                by: "HOD_USER",
+                date: new Date().toISOString(),
+                remarks: "Rejected by HOD"
+            });
+
+        } 
+        // ✅ ADMIN Reject
+        else if (oBooking.status === "HOD_APPROVED") {
+
+            aBookings[index].status = "REJECTED";
+            aBookings[index].currentStage = "COMPLETED";
+
+            aBookings[index].history.push({
+                role: "ADMIN",
+                action: "REJECTED",
+                by: "ADMIN_USER",
+                date: new Date().toISOString(),
+                remarks: "Rejected by Admin"
+            });
+        } 
+        else {
+            return; // 🚫 block invalid state
+        }
+
+        // ✅ Update color
+        aBookings[index].type = this._getTypeByStatus("REJECTED");
+
+        // ✅ Update model
+        oModel.setProperty("/bookings", [...aBookings]);
+
+        // ✅ Refresh calendar
+        this._updateCalendarDates();
+    },        
 
         // ✅ FILTER VALIDATION
         onRoomTypeChange: function (oEvent) {

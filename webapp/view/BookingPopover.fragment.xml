@@ -17,50 +17,88 @@
             <items>
 
                 <CustomListItem>
-                    <HBox justifyContent="SpaceBetween" alignItems="Center">
-                        <HBox alignItems="Center" wrap="NoWrap">
+                    <VBox>
 
-                            <core:Icon
-                                src="{path:'status', formatter:'._getStatusIcon'}"
-                                color="{path:'status', formatter:'._getStatusColor'}"
-                                class="sapUiTinyMarginEnd" />
+                        <!-- ✅ HEADER ROW -->
+                        <HBox justifyContent="SpaceBetween" alignItems="Center">
+                            
+                            <HBox alignItems="Center" wrap="NoWrap">
 
-                            <ObjectStatus
-                                text="{status}"
-                                
-                                state="{path:'status', formatter:'._getStatusState'}"
-                                class="sapUiTinyMarginEnd" />
+                                <core:Icon
+                                    src="{path:'status', formatter:'._getStatusIcon'}"
+                                    color="{path:'status', formatter:'._getStatusColor'}"
+                                    class="sapUiTinyMarginnyMarginEnd" />
 
-                                    <Text 
-                                        text="{title}"
-                                        wrapping="false"
-                                        class="sapUiTinyMarginEnd" />
+                                <Text 
+                                    text="{title}"
+                                    wrapping="false"
+                                    class="sapUiTinyMarginEnd" />
 
-                                    <Text 
-                                        text="{= ${roomType} + ' | ' + ${startTime} + ' - ' + ${endTime} }"
-                                        class="sapUiTinyMarginEnd"/>
+                                <Text 
+                                    text="{= ${roomType} + ' | ' + ${startTime} + ' - ' + ${endTime} }"
+                                    class="sapUiTinyMarginEnd"/>
+                            </HBox>
+
+                            <!-- ✅ ACTION BUTTONS -->
+                            <HBox>
+                                <Button
+                                    text="Edit"
+                                    type="Transparent"
+                                    press="onEditBooking"
+                                    enabled="{= ${status} === &quot;NEW&quot; }" />
+
+                                <Button
+                                    text="Cancel"
+                                    type="Negative"
+                                    press="onCancelSingleBooking"
+                                    enabled="{= ${status} !== &quot;CANCELLED&quot; &amp;&amp; ${status} !== &quot;ADMIN_APPROVED&quot; }" />
+
+                                <Button
+                                    text="Approve"
+                                    type="Accept"
+                                    press="onApproveBooking"
+                                    visible="{=
+                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
+                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                    }" />
+
+                                <Button
+                                    text="Reject"
+                                    type="Reject"
+                                    press="onRejectBooking"
+                                    visible="{=
+                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
+                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                    }" />
+                            </HBox>
 
                         </HBox>
 
-                        <Button
-                            text="Edit"
-                            type="Transparent"
-                            press="onEditBooking"
-                            enabled="{= ${status} !== 'CANCELLED'}" />
-                        <Button
-                            text="Cancel"
-                            type="Negative"
-                            enabled="{= ${status} !== 'CANCELLED' &amp;&amp; ${status} !== 'APPROVED'}"
-                            press="onCancelSingleBooking" />
+                        <!-- ✅ HISTORY SECTION -->
+                        <VBox class="sapUiTinyMarginTop">
+                            <Text text="History:"/>
 
-                    </HBox>
+                            <VBox items="{history}">
+                                <items>
+                                    <Text
+                                        text="{= ${role} + ' : ' + ${action} + ' (' + ${date}.slice(11,16) + ')' }"
+                                        class="sapUiTinyMarginBegin" />
+                                </items>
+                            </VBox>
+                        </VBox>
+
+                    </VBox>
                 </CustomListItem>
 
             </items>
         </List>
+
         <footer>
             <Toolbar>
-                <Button text="Create Booking" press="onCreateFromPopover"/>
+                <Button
+                    text="Create Booking"
+                    press="onCreateFromPopover"
+                    visible="{= ${/currentView} === &quot;EMPLOYEE&quot; }"/>
                 <ToolbarSpacer/>
                 <Button text="Close" press="onClosePopover"/>
             </Toolbar>

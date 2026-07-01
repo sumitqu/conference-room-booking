@@ -11,15 +11,24 @@ sap.ui.define([
                 "sap.ui.core.IAsyncContentCreation"
             ]
         },
-
         init() {
-            // call the base component's init function
+
+            // ✅ call base init
             UIComponent.prototype.init.apply(this, arguments);
 
-            // set the device model
+            // ✅ device model (keep)
             this.setModel(models.createDeviceModel(), "device");
 
-            // enable routing
+            // ✅ ✅ ADD THIS: MAIN APP MODEL
+            const oModel = new sap.ui.model.json.JSONModel({
+                bookings: [],
+                booking: {},
+                currentView: "EMPLOYEE"
+            });
+
+            this.setModel(oModel);   // ✅ CRITICAL LINE
+
+            // ✅ enable routing
             this.getRouter().initialize();
         }
     });
