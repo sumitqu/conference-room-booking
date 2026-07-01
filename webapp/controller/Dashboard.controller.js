@@ -325,7 +325,30 @@ sap.ui.define([
                     sap.m.MessageToast.show("Date is required");
                     return;
                 }
+                // ✅ VALIDATION 3: Past date check
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
 
+                const bookingDate = new Date(sDate);
+                bookingDate.setHours(0, 0, 0, 0);
+
+                if (bookingDate < today) {
+                    sap.m.MessageToast.show("Cannot book for past dates");
+                    return;
+                }
+                // ✅ VALIDATION 4: Past time (only for today)
+                const now = new Date();
+
+                if (bookingDate.getTime() === today.getTime()) {
+
+                    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                    const startMinutes = toMinutes(sStartTime);
+
+                    if (startMinutes < currentMinutes) {
+                        sap.m.MessageToast.show("Cannot book for past time");
+                        return;
+                    }
+                }
                 // ✅ VALIDATION 3: Time
                 if (!sStartTime || !sEndTime) {
                     sap.m.MessageToast.show("Start and End time are required");
@@ -350,6 +373,8 @@ sap.ui.define([
                     sap.m.MessageToast.show("End time must be greater than Start time");
                     return;
                 }
+                
+
 
                 // ✅ RESET ROOM FIELD ERROR
                 if (oRoomType) {
