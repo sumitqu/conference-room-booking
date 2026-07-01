@@ -37,7 +37,7 @@
                                         class="sapUiTinyMarginEnd" />
 
                                     <Text 
-                                        text="{= ${roomType} + ' | ' + ${time} }" 
+                                        text="{= ${roomType} + ' | ' + ${startTime} + ' - ' + ${endTime} }"
                                         class="sapUiTinyMarginEnd"/>
 
                         </HBox>

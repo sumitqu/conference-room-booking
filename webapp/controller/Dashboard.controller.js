@@ -12,13 +12,25 @@ sap.ui.define([
         // ✅ INIT
         onInit: function () {
 
-            const oModel = new JSONModel({
-                startDate: new Date(),
-                bookings: [],
-                calendarDates: [],
-                selectedRoomType: "",
-                userRole: "Employee" // or "Manager"
-            });
+        const oModel = new JSONModel({
+            startDate: new Date(),
+            bookings: [],
+            selectedRoomType: "",
+
+            // ✅ NEW: room master
+            rooms: {
+                MEETING: [
+                    { key: "M1", text: "Meeting Room 1" },
+                    { key: "M2", text: "Meeting Room 2" }
+                ],
+                CONFERENCE: [
+                    { key: "C1", text: "Conference Room 1" },
+                    { key: "C2", text: "Conference Room 2" }
+                ]
+            },
+
+            booking: {}
+        });
 
             this.getView().setModel(oModel);
         },
@@ -53,8 +65,8 @@ sap.ui.define([
                     // ✅ Build tooltip text
                     let sTooltip = aBookingsForDate.length + " booking(s)\n";
 
-                    aBookingsForDate.sort((a, b) => (a.time || "").localeCompare(b.time || "")).forEach(b => {
-                        sTooltip += (b.time || "") + " | " + b.status + "\n";
+                    aBookingsForDate.sort((a, b) => (a.startTime || "").localeCompare(b.startTime || "")).forEach(b => {
+                        sTooltip += (b.startTime || "") + "-" + (b.endTime || "") + " | " + b.status + "\n";
                     });
 
                     aCalendarDates.push({
@@ -95,21 +107,19 @@ sap.ui.define([
                 const oSelectedDate = aSelectedDates[0].getStartDate();
 
                 const oModel = this.getView().getModel();
+                oModel.setProperty("/booking/date", oSelectedDate);
+
                 const aBookings = oModel.getProperty("/bookings");
 
                 const aMatches = aBookings.filter(b =>
                     new Date(b.date).toDateString() === oSelectedDate.toDateString()
                 );
-                const aSortedMatches = aMatches.sort((a, b) =>
-                    (a.time || "").localeCompare(b.time || "")
+                const aSortedMatches = [...aMatches].sort((a, b) =>
+                    (a.startTime || "").localeCompare(b.startTime || "")
                 );
 
                 // ✅ IF BOOKINGS EXIST → ONLY SHOW POPOVER
                     if (aMatches.length > 0) {
-
-                        const aSortedMatches = aMatches.sort((a, b) =>
-                            (a.time || "").localeCompare(b.time || "")
-                        );
 
                         if (!this._oPopover) {
 
@@ -125,7 +135,13 @@ sap.ui.define([
                                 const oTempModel = new JSONModel(aSortedMatches);
                                 this._oPopover.setModel(oTempModel);
 
-                                this._oPopover.openBy(oEvent.getSource());
+                                const oDomRef = oEvent.getParameter("domRef");
+
+                                if (oDomRef) {
+                                    this._oPopover.openBy(oDomRef);
+                                } else {
+                                    this._oPopover.openBy(oEvent.getSource()); // fallback
+                                }
 
                             }.bind(this));
 
@@ -134,7 +150,13 @@ sap.ui.define([
                             const oTempModel = new JSONModel(aSortedMatches);
                             this._oPopover.setModel(oTempModel);
 
-                            this._oPopover.openBy(oEvent.getSource());
+                            const oDomRef = oEvent.getParameter("domRef");
+
+                                if (oDomRef) {
+                                    this._oPopover.openBy(oDomRef);
+                                } else {
+                                    this._oPopover.openBy(oEvent.getSource()); // fallback
+                                }
                         }
 
                         return;
@@ -149,6 +171,14 @@ sap.ui.define([
                     );
                     this.getView().addDependent(this._oDialog);
                 }
+                oModel.setProperty("/booking", {
+                    date: oSelectedDate,
+                    roomType: sRoomType,
+                    startTime: "",
+                    endTime: "",
+                    description: "",
+                    persons: ""
+                });
 
                 this._oDialog.open();
             }
@@ -258,91 +288,202 @@ sap.ui.define([
         },
 
         // ✅ SUBMIT
-        onSubmitBooking: function () {
+            onSubmitBooking: function () {
 
-            console.log("Submit clicked");
+                console.log("Submit clicked");
 
-            const oRoomType = Fragment.byId("bookingDialog", "dlgRoomType");
-            const sRoomType = oRoomType.getSelectedKey();
-            const sTitle = Fragment.byId("bookingDialog", "dlgTitle").getValue();
-            const sDesc = Fragment.byId("bookingDialog", "dlgDesc").getValue();
+                const oModel = this.getView().getModel();
+                const oBookingData = oModel.getProperty("/booking") || {};
 
-            if (!sRoomType) {
-                oRoomType.setValueState("Error");
-                oRoomType.setValueStateText("Room Type is required");
-                return;
-            }
+                console.log("Booking Data:", oBookingData);
 
-            oRoomType.setValueState("None");
+                const sRoomType = oBookingData.roomType;
+                const sDate = oBookingData.date;
+                const sStartTime = oBookingData.startTime;
+                const sEndTime = oBookingData.endTime;
+                const sDesc = oBookingData.description || "";
+                const sPersons = oBookingData.persons || "";
 
-            // ✅ Get date
-            const oCalendar = this.byId("calendar");
-            const aDates = oCalendar.getSelectedDates();
-            const oDate = aDates.length ? aDates[0].getStartDate() : null;
-            const sDate = oDate ? oDate.toISOString() : null;
-            const oTimePicker = Fragment.byId("bookingDialog", "dlgTime");
-            const sTime = oTimePicker ? oTimePicker.getValue() : "";
-            // ✅ Booking object
-            const oBooking = {
-                id: Date.now().toString(),   // ✅ required for future
+                // ✅ GET CONTROL (for validation UI)
+                const oRoomType = sap.ui.core.Fragment.byId(
+                    this.getView().getId(),
+                    "dlgRoomType"
+                );
 
-                roomType: sRoomType,
-                date: sDate,                 // ✅ from Step 2
-                time: sTime,
-                title: sTitle || "Booking",
-                description: sDesc || "",
-
-                status: "NEW",
-                type: this._getTypeByStatus("NEW"),
-
-                createdBy: "CURRENT_USER",   // placeholder
-                createdOn: new Date().toISOString()
-            };
-
-            const oModel = this.getView().getModel();
-            const aBookings = oModel.getProperty("/bookings");
-
-            // ✅ EDIT MODE
-            if (this._editingBooking) {
-
-                const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
-
-                if (index !== -1) {
-                    aBookings[index].roomType = sRoomType;
-                    aBookings[index].title = sTitle;
-                    aBookings[index].description = sDesc;
-                    aBookings[index].time = sTime;
+                // ✅ VALIDATION 1: Room Type
+                if (!sRoomType) {
+                    if (oRoomType) {
+                        oRoomType.setValueState("Error");
+                        oRoomType.setValueStateText("Room Type is required");
+                    }
+                    sap.m.MessageToast.show("Room Type is required");
+                    return;
                 }
 
-                this._editingBooking = null;
+                // ✅ VALIDATION 2: Date
+                if (!sDate) {
+                    sap.m.MessageToast.show("Date is required");
+                    return;
+                }
 
-                MessageToast.show("Booking Updated");
+                // ✅ VALIDATION 3: Time
+                if (!sStartTime || !sEndTime) {
+                    sap.m.MessageToast.show("Start and End time are required");
+                    return;
+                }
 
-            } else {
+                // ✅ VALIDATION 4: Time logic
+                const toMinutes = (timeStr) => {
 
-                // ✅ CREATE MODE (your existing code)
-                aBookings.push(oBooking);
-                MessageToast.show("Booking Created");
-            }
-            oModel.setProperty("/bookings", [...aBookings]);
-            this._updateCalendarDates();
-            this._oDialog.close();
-        },
+                    const oDate = new Date(`1970-01-01T${timeStr}`);
+
+                    if (!isNaN(oDate)) {
+                        return oDate.getHours() * 60 + oDate.getMinutes();
+                    }
+
+                    // fallback
+                    const parts = timeStr.split(":");
+                    return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+                };
+
+                if (toMinutes(sStartTime) >= toMinutes(sEndTime)) {
+                    sap.m.MessageToast.show("End time must be greater than Start time");
+                    return;
+                }
+
+                // ✅ RESET ROOM FIELD ERROR
+                if (oRoomType) {
+                    oRoomType.setValueState("None");
+                }
+
+                const aBookings = oModel.getProperty("/bookings") || [];
+
+                // ✅ BUILD BOOKING OBJECT
+                const oBooking = {
+                    id: Date.now().toString(),
+
+                    roomType: sRoomType,
+                    date: sDate,
+
+                    startTime: sStartTime,
+                    endTime: sEndTime,
+
+                    title: "Booking",
+                    description: sDesc,
+                    persons: sPersons,
+
+                    status: "NEW",
+                    type: this._getTypeByStatus("NEW"),
+
+                    createdBy: "CURRENT_USER",
+                    createdOn: new Date().toISOString()
+                };
+
+                // ✅ TIME CONFLICT CHECK
+                const bConflict = this._isTimeConflict(oBooking, aBookings);
+
+                if (bConflict) {
+                    sap.m.MessageBox.error("This room is already booked for the selected time.");
+                    return;
+                }
+
+                // ✅ EDIT MODE
+                if (this._editingBooking) {
+
+                    const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
+
+                    if (index !== -1) {
+                        aBookings[index] = { ...aBookings[index], ...oBooking };
+                    }
+
+                    this._editingBooking = null;
+
+                    sap.m.MessageToast.show("Booking Updated");
+
+                } else {
+
+                    // ✅ CREATE MODE
+                    aBookings.push(oBooking);
+
+                    sap.m.MessageToast.show("Booking Created");
+                }
+
+                // ✅ UPDATE MODEL
+                oModel.setProperty("/bookings", [...aBookings]);
+
+                // ✅ RESET FORM (IMPORTANT)
+                oModel.setProperty("/booking", {});
+
+                // ✅ REFRESH CALENDAR
+                this._updateCalendarDates();
+
+                // ✅ CLOSE DIALOG
+                this._oDialog.close();
+            },
+
+            _isTimeConflict: function (newBooking, allBookings) {
+
+                // ✅ helper: convert "HH:mm" or locale time to minutes
+                const toMinutes = (timeStr) => {
+
+                    if (!timeStr) return 0;
+
+                    // Handle "2:30 PM" format safely
+                    const oDate = new Date(`1970-01-01T${timeStr}`);
+
+                    if (!isNaN(oDate)) {
+                        return oDate.getHours() * 60 + oDate.getMinutes();
+                    }
+
+                    // Fallback for "HH:mm"
+                    const parts = timeStr.split(":");
+                    return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+                };
+
+                return allBookings.some(existing => {
+
+                    // ✅ Skip different room or date
+                    if (
+                        existing.roomType !== newBooking.roomType ||
+                        new Date(existing.date).toDateString() !== new Date(newBooking.date).toDateString()
+                    ) {
+                        return false;
+                    }
+
+                    const existingStart = toMinutes(existing.startTime);
+                    const existingEnd   = toMinutes(existing.endTime);
+
+                    const newStart = toMinutes(newBooking.startTime);
+                    const newEnd   = toMinutes(newBooking.endTime);
+
+                    // ✅ Correct overlap condition
+                    return (existingStart < newEnd && existingEnd > newStart);
+                });
+            },
 
         // ✅ FILTER VALIDATION
         onRoomTypeChange: function (oEvent) {
-            const oSelect = oEvent.getSource();
-            const sKey = oSelect.getSelectedKey();
+
+            const sKey = oEvent.getSource().getSelectedKey();
             const oModel = this.getView().getModel();
 
+            // ✅ validation (keep)
             if (!sKey) {
-                oSelect.setValueState("Error");
-                oSelect.setValueStateText("Room Type is required");
+                oEvent.getSource().setValueState("Error");
             } else {
-                oSelect.setValueState("None");
+                oEvent.getSource().setValueState("None");
             }
+
+            // ✅ store type
             oModel.setProperty("/selectedRoomType", sKey);
 
+            // ✅ new: update room list
+            const aRooms =
+                sKey === "MEETING"
+                    ? oModel.getProperty("/rooms/MEETING")
+                    : oModel.getProperty("/rooms/CONFERENCE");
+
+            oModel.setProperty("/selectedRooms", aRooms);
         },
 
         // ✅ FILTER BUTTON
@@ -395,7 +536,31 @@ sap.ui.define([
         formatDate: function (sDate) {
             return sDate ? new Date(sDate) : null;
         },
-        onCreateFromPopover: function () {
+        onCreateFromPopover: function (oEvent) {
+
+            const oModel = this.getView().getModel();
+
+            // ✅ Get selected date from popover context (important)
+            const oPopoverModel = this._oPopover.getModel();
+            const aBookings = oPopoverModel.getData();
+
+            let oDate = null;
+
+            if (aBookings && aBookings.length > 0) {
+                oDate = aBookings[0].date;
+            }
+
+            // ✅ Initialize booking properly
+            oModel.setProperty("/booking", {
+                date: oDate,   // prefill same date
+                roomType: this.byId("roomType").getSelectedKey() || "",
+                startTime: "",
+                endTime: "",
+                description: "",
+                persons: ""
+            });
+
+            // ✅ Open dialog
             if (!this._oDialog) {
 
                 Fragment.load({
@@ -415,5 +580,6 @@ sap.ui.define([
                 this._oDialog.open();
             }
         }
+
     });
 });
