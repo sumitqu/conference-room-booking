@@ -1,0 +1,16 @@
+VIEW BookingService_Bookings AS SELECT
+  Bookings_0.ID,
+  Bookings_0.createdAt,
+  Bookings_0.createdBy,
+  Bookings_0.modifiedAt,
+  Bookings_0.modifiedBy,
+  Bookings_0.roomType,
+  Bookings_0."DATE",
+  Bookings_0.startTime,
+  Bookings_0.endTime,
+  Bookings_0.title,
+  Bookings_0.description,
+  Bookings_0.persons,
+  Bookings_0.status,
+  Bookings_0.currentStage
+FROM nwproductsdata_db_Bookings AS Bookings_0

@@ -1,0 +1,1384 @@
+### FILE: ./approuter/xs-app.json
+{
+  "welcomeFile": "/index.html",
+  "authenticationMethod": "none",
+  "routes": [
+    {
+      "source": "^/(.*)$",
+      "target": "/$1",
+      "localDir": "dist"
+    }
+  ]
+}
+
+### FILE: ./mta.yaml
+_schema-version: "3.2"
+ID: nwproductsdata
+description: Booking Management System
+version: 0.0.1
+modules:
+- name: nwproductsdata-approuter
+  type: approuter.nodejs
+  path: approuter
+  build-parameters:
+    builder: npm
+  parameters:
+    memory: 128M
+    buildpack: nodejs_buildpack
+resources: []
+parameters:
+  enable-parallel-deployments: true
+
+### FILE: ./webapp/Component.js
+sap.ui.define([
+    "sap/ui/core/UIComponent",
+    "sumit/model/models"
+], (UIComponent, models) => {
+    "use strict";
+    return UIComponent.extend("sumit.Component", {
+        metadata: {
+            manifest: "json",
+            interfaces: [
+                "sap.ui.core.IAsyncContentCreation"
+            ]
+        },
+        init() {
+            // ✅ call base init
+            UIComponent.prototype.init.apply(this, arguments);
+            // ✅ device model (keep)
+            this.setModel(models.createDeviceModel(), "device");
+            // ✅ ✅ ADD THIS: MAIN APP MODEL
+            const oModel = new sap.ui.model.json.JSONModel({
+                bookings: [],
+                booking: {},
+                currentView: "EMPLOYEE"
+            });
+            this.setModel(oModel);   // ✅ CRITICAL LINE
+            // ✅ enable routing
+            this.getRouter().initialize();
+        }
+    });
+});
+
+### FILE: ./webapp/controller/App.controller.js
+sap.ui.define([
+  "sap/ui/core/mvc/Controller"
+], (BaseController) => {
+  "use strict";
+  return BaseController.extend("nwproductsdata.controller.App", {
+      onInit() {
+      }
+  });
+});
+
+### FILE: ./webapp/controller/Dashboard.controller.js
+sap.ui.define([
+    "sap/ui/core/mvc/Controller",
+    "sap/ui/model/json/JSONModel",
+    "sap/m/MessageToast",
+    "sap/m/MessageBox",
+    "sap/ui/core/Fragment"
+], function (Controller, JSONModel, MessageToast, MessageBox, Fragment) {
+    "use strict";
+    return Controller.extend("sumit.controller.Dashboard", {
+        // ✅ INIT
+        onInit: function () {
+            const oModel = this.getOwnerComponent().getModel()
+            this.getView().setModel(oModel);
+        },
+        _updateCalendarDates: function () {
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings");
+            const oGrouped = {};
+            // ✅ Group bookings by date
+            aBookings.forEach(b => {
+                const key = new Date(b.date).toDateString();
+                if (!oGrouped[key]) {
+                    oGrouped[key] = [];
+                }
+                oGrouped[key].push(b);
+            });
+            const aCalendarDates = [];
+            // ✅ Decide final status for each date
+            Object.keys(oGrouped).forEach(key => {
+                const aBookingsForDate = oGrouped[key];
+                const sFinalStatus = this._getPriorityStatusForDate(aBookingsForDate);
+                    // ✅ Build tooltip text
+                    let sTooltip = aBookingsForDate.length + " booking(s)\n";
+                    aBookingsForDate.sort((a, b) => (a.startTime || "").localeCompare(b.startTime || "")).forEach(b => {
+                        sTooltip += (b.startTime || "") + "-" + (b.endTime || "") + " | " + b.status + "\n";
+                    });
+                    aCalendarDates.push({
+                        date: aBookingsForDate[0].date,
+                        type: this._getTypeByStatus(sFinalStatus),
+                        tooltip: sTooltip   // ✅ NEW
+                    });
+            });
+            oModel.setProperty("/calendarDates", aCalendarDates);
+        },
+onDateSelect: function (oEvent) {
+    // ✅ STEP 1: Validate Room Type
+    const oRoomType = this.byId("roomType");
+    const sRoomType = oRoomType.getSelectedKey(); 
+    if (!sRoomType) {
+        oRoomType.setValueState("Error");
+        oRoomType.setValueStateText("Room Type is required");
+        sap.m.MessageToast.show("Please select Room Type first");
+        return;
+    }
+    oRoomType.setValueState("None");
+    const aSelectedDates = oEvent.getSource().getSelectedDates();
+    if (aSelectedDates.length === 0) {
+        return;
+    }
+    // ✅ STEP 2: Get Selected Date
+    const oSelectedDate = aSelectedDates[0].getStartDate();
+    const oModel = this.getView().getModel();
+    oModel.setProperty("/booking/date", oSelectedDate);
+    const aBookings = oModel.getProperty("/bookings") || [];
+    // ✅ Step A: find ALL bookings for that date
+    const aAllMatches = aBookings.filter(b =>
+        new Date(b.date).toDateString() === oSelectedDate.toDateString()
+    );
+    // ✅ Step B: apply view filter
+    const sView = oModel.getProperty("/currentView");
+    const aMatches = aAllMatches.filter(b => {
+        if (sView === "EMPLOYEE") return true;
+        if (sView === "HOD") return true;
+        if (sView === "ADMIN") return b.status === "HOD_APPROVED";
+        return false;
+    });
+    // ✅ STEP 4: SORT
+    const aSortedMatches = [...aMatches].sort((a, b) =>
+        (a.startTime || "").localeCompare(b.startTime || "")
+    );
+    // ✅ STEP 5: IF BOOKINGS EXIST → SHOW POPOVER
+    if (aAllMatches.length > 0) {
+        // ✅ Safe destroy (fix corrupted popover)
+        if (this._oPopover && this._oPopover.destroy) {
+            this._oPopover.destroy();
+        }
+        this._oPopover = null;
+        // ✅ Create new popover
+        Fragment.load({
+            id: this.getView().getId(),
+            name: "sumit.view.BookingPopover",
+            controller: this
+        }).then(function (oPopover) {
+            this._oPopover = oPopover;
+            this.getView().addDependent(this._oPopover);
+            const oTempModel = new JSONModel(aSortedMatches);
+            this._oPopover.setModel(oTempModel);
+            const oDomRef = oEvent.getParameter("domRef");
+            if (oDomRef) {
+                this._oPopover.openBy(oDomRef);
+            } else {
+                this._oPopover.openBy(oEvent.getSource());
+            }
+        }.bind(this));
+        return;
+    }
+    // ✅ STEP 6: NO BOOKINGS → OPEN DIALOG
+    if (!this._oDialog) {
+        this._oDialog = sap.ui.xmlfragment(
+            "bookingDialog",
+            "sumit.view.BookingDialog",
+            this
+        );
+        this.getView().addDependent(this._oDialog);
+    }
+    // ✅ Initialize booking object
+    oModel.setProperty("/booking", {
+        date: oSelectedDate,
+        roomType: sRoomType,
+        startTime: "",
+        endTime: "",
+        description: "",
+        persons: ""
+    });
+    this._oDialog.open();
+},
+        onEditBooking: function (oEvent) {
+            const oContext = oEvent.getSource().getBindingContext();
+            const oBooking = oContext.getObject();
+            // ✅ store current booking
+            this._editingBooking = oBooking;
+            if (!this._oDialog) {
+                this._oDialog = sap.ui.xmlfragment(
+                    "bookingDialog",
+                    "sumit.view.BookingDialog",
+                    this
+                );
+                this.getView().addDependent(this._oDialog);
+            }
+            // ✅ prefill dialog
+            setTimeout(() => {
+                Fragment.byId("bookingDialog", "dlgRoomType").setSelectedKey(oBooking.roomType);
+                Fragment.byId("bookingDialog", "dlgTitle").setValue(oBooking.title);
+                Fragment.byId("bookingDialog", "dlgDesc").setValue(oBooking.description);
+                Fragment.byId("bookingDialog", "dlgTime").setValue(oBooking.time || "");
+            }, 100);
+            this._oDialog.open();
+        },
+        _getStatusState: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "Warning";
+                case "APPROVED":
+                    return "Success";
+                case "REJECTED":
+                    return "Error";
+                case "CANCELLED":
+                    return "None";
+                default:
+                    return "None";
+            }
+        },
+        _getStatusIcon: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "sap-icon://pending";
+                case "APPROVED":
+                    return "sap-icon://accept";
+                case "REJECTED":
+                    return "sap-icon://decline";
+                case "CANCELLED":
+                    return "sap-icon://cancel";
+                default:
+                    return "";
+            }
+        },
+        _getStatusColor: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "#f0ab00"; // yellow
+                case "APPROVED":
+                    return "#107e3e"; // green
+                case "REJECTED":
+                    return "#bb0000"; // red
+                case "CANCELLED":
+                    return "#6a6d70"; // grey
+                default:
+                    return "#000000";
+            }
+        },
+        onClosePopover: function () {
+            this._oPopover.close();
+        },
+        // ✅ CANCEL
+        onCancelDialog: function () {
+            if (this._oDialog) {
+                this._oDialog.close();
+            }
+        },
+        onCancelSingleBooking: function (oEvent) {
+            const oContext = oEvent.getSource().getBindingContext();
+            if (!oContext) {
+                return;
+            }
+            const oSelectedBooking = oContext.getObject();
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings");
+            const index = aBookings.findIndex(b => b.id === oSelectedBooking.id);
+            if (index !== -1) {
+                aBookings[index].status = "CANCELLED";
+                aBookings[index].currentStage = "COMPLETED";
+                aBookings[index].type = this._getTypeByStatus("CANCELLED");
+                aBookings[index].history.push({
+                    role: "EMPLOYEE",
+                    action: "CANCELLED",
+                    by: "CURRENT_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Cancelled by user"
+                });
+            }
+            oModel.setProperty("/bookings", [...aBookings]);
+            this._updateCalendarDates();
+        },
+ onSubmitBooking: function () {
+    console.log("Submit clicked");
+    const oModel = this.getView().getModel();
+    const oBookingData = oModel.getProperty("/booking") || {};
+    const sRoomType = oBookingData.roomType;
+    const sDate = oBookingData.date;
+    const sStartTime = oBookingData.startTime;
+    const sEndTime = oBookingData.endTime;
+    const sDesc = oBookingData.description || "";
+    const sPersons = oBookingData.persons || "";
+    // ✅ FIXED HELPER FUNCTION
+    const toMinutes = (timeStr) => {
+        if (!timeStr) return 0;
+        // ✅ FIX: handle UI5 weird space
+        timeStr = timeStr.replace(/\u202f/g, " ").trim();
+        if (timeStr.includes("AM") || timeStr.includes("PM")) {
+            const [time, modifier] = timeStr.split(" ");
+            let [hours, minutes] = time.split(":");
+            hours = parseInt(hours, 10);
+            minutes = parseInt(minutes, 10);
+            if (modifier === "PM" && hours !== 12) {
+                hours += 12;
+            }
+            if (modifier === "AM" && hours === 12) {
+                hours = 0;
+            }
+            return hours * 60 + minutes;
+        }
+        const parts = timeStr.split(":");
+        return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    };
+    // ✅ GET CONTROL
+    const oRoomTypeCtrl = sap.ui.core.Fragment.byId(
+        this.getView().getId(),
+        "dlgRoomType"
+    );
+    // ✅ VALIDATION 1
+    if (!sRoomType) {
+        if (oRoomTypeCtrl) {
+            oRoomTypeCtrl.setValueState("Error");
+            oRoomTypeCtrl.setValueStateText("Room Type is required");
+        }
+        sap.m.MessageToast.show("Room Type is required");
+        return;
+    }
+    // ✅ VALIDATION 2
+    if (!sDate) {
+        sap.m.MessageToast.show("Date is required");
+        return;
+    }
+    // ✅ VALIDATION 3
+    if (!sStartTime || !sEndTime) {
+        sap.m.MessageToast.show("Start and End time are required");
+        return;
+    }
+    // ✅ DATE CHECK
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const bookingDate = new Date(sDate);
+    bookingDate.setHours(0, 0, 0, 0);
+    if (bookingDate < today) {
+        sap.m.MessageToast.show("Cannot book for past dates");
+        return;
+    }
+    // ✅ TIME CHECK (TODAY)
+    const now = new Date();
+    if (bookingDate.getTime() === today.getTime()) {
+        const currentMinutes = now.getHours() * 60 + now.getMinutes();
+        const startMinutes = toMinutes(sStartTime);
+        console.log("NOW:", currentMinutes);
+        console.log("START:", startMinutes);
+        if (startMinutes < currentMinutes) {
+            sap.m.MessageToast.show("Cannot book for past time");
+            return;
+        }
+    }
+    // ✅ TIME RANGE VALIDATION
+    if (toMinutes(sStartTime) >= toMinutes(sEndTime)) {
+        sap.m.MessageToast.show("End time must be greater than Start time");
+        return;
+    }
+    // ✅ RESET ERROR
+    if (oRoomTypeCtrl) {
+        oRoomTypeCtrl.setValueState("None");
+    }
+    const aBookings = oModel.getProperty("/bookings") || [];
+    // ✅ BOOKING OBJECT
+    const oBooking = {
+        id: Date.now().toString(),
+        roomType: sRoomType,
+        date: sDate,
+        startTime: sStartTime,
+        endTime: sEndTime,
+        title: "Booking",
+        description: sDesc,
+        persons: sPersons,
+        status: "NEW",
+        currentStage: "HOD",
+        type: this._getTypeByStatus("NEW"),
+        createdBy: "CURRENT_USER",
+        createdOn: new Date().toISOString(),
+        history: [
+            {
+                role: "EMPLOYEE",
+                action: "CREATED",
+                by: "CURRENT_USER",
+                date: new Date().toISOString(),
+                remarks: ""
+            }
+        ]
+    };
+    // ✅ CONFLICT CHECK
+    const bConflict = this._isTimeConflict(oBooking, aBookings);
+    if (bConflict) {
+        sap.m.MessageBox.error("This room is already booked for the selected time.");
+        return;
+    }
+    // ✅ EDIT / CREATE
+    if (this._editingBooking) {
+        const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
+        if (index !== -1) {
+            aBookings[index] = { ...aBookings[index], ...oBooking };
+        }
+        this._editingBooking = null;
+        sap.m.MessageToast.show("Booking Updated");
+    } else {
+        aBookings.push(oBooking);
+        sap.m.MessageToast.show("Booking Created");
+    }
+    // ✅ SAVE
+    oModel.setProperty("/bookings", [...aBookings]);
+    // ✅ RESET
+    oModel.setProperty("/booking", {});
+    // ✅ REFRESH
+    this._updateCalendarDates();
+    // ✅ CLOSE
+    this._oDialog.close();
+},
+onViewChange: function (oEvent) {
+    const sKey = oEvent.getParameter("item").getKey();
+    console.log("Selected:", sKey);   // ✅ ADD THIS
+    const oRouter = sap.ui.core.UIComponent.getRouterFor(this);
+    if (sKey === "HOD") {
+        console.log("Navigating to HOD");   // ✅ ADD THIS
+        oRouter.navTo("hod");
+    }
+},
+            _isTimeConflict: function (newBooking, allBookings) {
+                // ✅ helper: convert "HH:mm" or locale time to minutes
+                const toMinutes = (timeStr) => {
+                    if (!timeStr) return 0;
+                    // Handle "2:30 PM" format safely
+                    const oDate = new Date(`1970-01-01T${timeStr}`);
+                    if (!isNaN(oDate)) {
+                        return oDate.getHours() * 60 + oDate.getMinutes();
+                    }
+                    // Fallback for "HH:mm"
+                    const parts = timeStr.split(":");
+                    return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+                };
+                return allBookings.some(existing => {
+                    // ✅ Skip different room or date
+                    if (
+                        existing.roomType !== newBooking.roomType ||
+                        new Date(existing.date).toDateString() !== new Date(newBooking.date).toDateString()
+                    ) {
+                        return false;
+                    }
+                    const existingStart = toMinutes(existing.startTime);
+                    const existingEnd   = toMinutes(existing.endTime);
+                    const newStart = toMinutes(newBooking.startTime);
+                    const newEnd   = toMinutes(newBooking.endTime);
+                    // ✅ Correct overlap condition
+                    return (existingStart < newEnd && existingEnd > newStart);
+                });
+            },
+            onApproveBooking: function (oEvent) {
+            const oContext = oEvent.getSource().getBindingContext();
+            const oBooking = oContext.getObject();
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings");
+            const index = aBookings.findIndex(b => b.id === oBooking.id);
+            if (index === -1) {
+                return;
+            }
+            // ✅ HOD Approval
+            if (oBooking.status === "NEW") {
+                aBookings[index].status = "HOD_APPROVED";
+                aBookings[index].currentStage = "ADMIN";
+                aBookings[index].history.push({
+                    role: "HOD",
+                    action: "APPROVED",
+                    by: "HOD_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Approved by HOD"
+                });
+            } 
+            // ✅ ADMIN Approval (FINAL)
+            else if (oBooking.status === "HOD_APPROVED") {
+                aBookings[index].status = "ADMIN_APPROVED";
+                aBookings[index].currentStage = "COMPLETED";
+                aBookings[index].history.push({
+                    role: "ADMIN",
+                    action: "APPROVED",
+                    by: "ADMIN_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Final approval by Admin"
+                });
+            } 
+            else {
+                return; // 🚫 block invalid state
+            }
+            // ✅ Update color
+            aBookings[index].type = this._getTypeByStatus("APPROVED");
+            // ✅ Update model
+            oModel.setProperty("/bookings", [...aBookings]);
+            // ✅ Refresh calendar
+            this._updateCalendarDates();
+        },
+        onRejectBooking: function (oEvent) {
+        const oContext = oEvent.getSource().getBindingContext();
+        const oBooking = oContext.getObject();
+        const oModel = this.getView().getModel();
+        const aBookings = oModel.getProperty("/bookings");
+        const index = aBookings.findIndex(b => b.id === oBooking.id);
+        if (index === -1) {
+            return;
+        }
+        // ✅ HOD Reject
+        if (oBooking.status === "NEW") {
+            aBookings[index].status = "REJECTED";
+            aBookings[index].currentStage = "COMPLETED";
+            aBookings[index].history.push({
+                role: "HOD",
+                action: "REJECTED",
+                by: "HOD_USER",
+                date: new Date().toISOString(),
+                remarks: "Rejected by HOD"
+            });
+        } 
+        // ✅ ADMIN Reject
+        else if (oBooking.status === "HOD_APPROVED") {
+            aBookings[index].status = "REJECTED";
+            aBookings[index].currentStage = "COMPLETED";
+            aBookings[index].history.push({
+                role: "ADMIN",
+                action: "REJECTED",
+                by: "ADMIN_USER",
+                date: new Date().toISOString(),
+                remarks: "Rejected by Admin"
+            });
+        } 
+        else {
+            return; // 🚫 block invalid state
+        }
+        // ✅ Update color
+        aBookings[index].type = this._getTypeByStatus("REJECTED");
+        // ✅ Update model
+        oModel.setProperty("/bookings", [...aBookings]);
+        // ✅ Refresh calendar
+        this._updateCalendarDates();
+    },        
+        // ✅ FILTER VALIDATION
+        onRoomTypeChange: function (oEvent) {
+            const sKey = oEvent.getSource().getSelectedKey();
+            const oModel = this.getView().getModel();
+            // ✅ validation (keep)
+            if (!sKey) {
+                oEvent.getSource().setValueState("Error");
+            } else {
+                oEvent.getSource().setValueState("None");
+            }
+            // ✅ store type
+            oModel.setProperty("/selectedRoomType", sKey);
+            // ✅ new: update room list
+            const aRooms =
+                sKey === "MEETING"
+                    ? oModel.getProperty("/rooms/MEETING")
+                    : oModel.getProperty("/rooms/CONFERENCE");
+            oModel.setProperty("/selectedRooms", aRooms);
+        },
+        // ✅ FILTER BUTTON
+        onFilterPress: function () {
+            const oRoomType = this.byId("roomType");
+            const sRoomType = oRoomType.getSelectedKey();
+            if (!sRoomType) {
+                oRoomType.setValueState("Error");
+                oRoomType.setValueStateText("Room Type is required");
+                MessageToast.show("Please select Room Type");
+                return;
+            }
+            oRoomType.setValueState("None");
+            MessageToast.show("Filter applied: " + sRoomType);
+        },
+        _getTypeByStatus: function (sStatus) {
+            switch (sStatus) {
+                case "NEW":
+                    return "Type01";   // Yellow
+                case "APPROVED":
+                    return "Type10";   // Green
+                case "REJECTED":
+                    return "Type06";   // Red
+                case "CANCELLED":
+                    return "Type05";   // Pink
+                default:
+                    return "Type01";
+            }
+        },
+        _getPriorityStatusForDate: function (aBookingsForDate) {
+            if (aBookingsForDate.some(b => b.status === "APPROVED")) {
+                return "APPROVED";
+            }
+            if (aBookingsForDate.some(b => b.status === "NEW")) {
+                return "NEW";
+            }
+            if (aBookingsForDate.some(b => b.status === "REJECTED")) {
+                return "REJECTED";
+            }
+            return "CANCELLED";
+        },
+        formatDate: function (sDate) {
+            return sDate ? new Date(sDate) : null;
+        },
+        onCreateFromPopover: function (oEvent) {
+            const oModel = this.getView().getModel();
+            // ✅ Get selected date from popover context (important)
+            const oPopoverModel = this._oPopover.getModel();
+            const aBookings = oPopoverModel.getData();
+            let oDate = null;
+            if (aBookings && aBookings.length > 0) {
+                oDate = aBookings[0].date;
+            }
+            // ✅ Initialize booking properly
+            oModel.setProperty("/booking", {
+                date: oDate,   // prefill same date
+                roomType: this.byId("roomType").getSelectedKey() || "",
+                startTime: "",
+                endTime: "",
+                description: "",
+                persons: ""
+            });
+            // ✅ Open dialog
+            if (!this._oDialog) {
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "sumit.view.BookingDialog",
+                    controller: this
+                }).then(function (oDialog) {
+                    this._oDialog = oDialog;
+                    this.getView().addDependent(this._oDialog);
+                    this._oDialog.open();
+                }.bind(this));
+            } else {
+                this._oDialog.open();
+            }
+        }
+    });
+});
+
+### FILE: ./webapp/controller/HODDashboard.controller.js
+sap.ui.define([
+    "sap/ui/core/mvc/Controller"
+], function (Controller) {
+    "use strict";
+    return Controller.extend("sumit.controller.HODDashboard", {
+        // ✅ INIT
+        onInit: function () {
+            const oModel = this.getOwnerComponent().getModel();
+            this.getView().setModel(oModel);
+            // ✅ Set role for HOD
+            oModel.setProperty("/currentView", "HOD");
+        },
+        // ✅ ROW CLICK (next step usage)
+        onOpenRequest: function (oEvent) {
+            const oBooking = oEvent.getSource().getBindingContext().getObject();
+            console.log("HOD clicked request:", oBooking);
+        },
+        // ✅ APPROVE
+        onApproveBooking: function (oEvent) {
+            const oBooking = oEvent.getSource().getBindingContext().getObject();
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings") || [];
+            const index = aBookings.findIndex(b => b.id === oBooking.id);
+            if (index === -1) return;
+            if (aBookings[index].status === "NEW") {
+                aBookings[index].status = "HOD_APPROVED";
+                aBookings[index].currentStage = "ADMIN";
+                aBookings[index].history.push({
+                    role: "HOD",
+                    action: "APPROVED",
+                    by: "HOD_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Approved by HOD"
+                });
+                // ✅ status color
+                aBookings[index].type = "Type10";
+            }
+            // ✅ update model
+            oModel.setProperty("/bookings", [...aBookings]);
+            oModel.refresh(true);
+            // ✅ update calendar (very important)
+            this._updateCalendar();
+        },
+        // ✅ REJECT
+        onRejectBooking: function (oEvent) {
+            const oBooking = oEvent.getSource().getBindingContext().getObject();
+            const oModel = this.getView().getModel();
+            const aBookings = oModel.getProperty("/bookings") || [];
+            const index = aBookings.findIndex(b => b.id === oBooking.id);
+            if (index === -1) return;
+            if (aBookings[index].status === "NEW") {
+                aBookings[index].status = "REJECTED";
+                aBookings[index].currentStage = "COMPLETED";
+                aBookings[index].history.push({
+                    role: "HOD",
+                    action: "REJECTED",
+                    by: "HOD_USER",
+                    date: new Date().toISOString(),
+                    remarks: "Rejected by HOD"
+                });
+                // ✅ status color
+                aBookings[index].type = "Type06";
+            }
+            // ✅ update model
+            oModel.setProperty("/bookings", [...aBookings]);
+            oModel.refresh(true);
+            // ✅ update calendar
+            this._updateCalendar();
+        },
+        // ✅ COMMON CALENDAR UPDATE (CLEAN REUSE)
+        _updateCalendar: function () {
+            const oDashboard = this.getOwnerComponent()
+                .getRouter()
+                .getViews()
+                ._oCache.dashboard?.controller;
+            if (oDashboard && oDashboard._updateCalendarDates) {
+                oDashboard._updateCalendarDates();
+            }
+        }
+    });
+});
+
+### FILE: ./webapp/controller/View1.controller.js
+sap.ui.define([
+    "sap/ui/core/mvc/Controller"
+], (Controller) => {
+    "use strict";
+    return Controller.extend("nwproductsdata.controller.View1", {
+        onInit() {
+        }
+    });
+});
+
+### FILE: ./webapp/manifest.json
+{
+  "_version": "1.85.0",
+  "sap.app": {
+    "id": "nwproductsdata",
+    "type": "application",
+    "i18n": "i18n/i18n.properties",
+    "applicationVersion": {
+      "version": "0.0.1"
+    },
+    "title": "{{appTitle}}",
+    "description": "{{appDescription}}",
+    "resources": "resources.json",
+    "sourceTemplate": {
+      "id": "@sap/generator-fiori:basic",
+      "version": "1.27.0",
+      "toolsId": "584a7891-ac2f-4ce3-b885-4476e67c6607"
+    },
+    "dataSources": {
+      "mainService": {
+        "uri": "/V4/Northwind/Northwind.svc/",
+        "type": "OData",
+        "settings": {
+          "annotations": [],
+          "localUri": "localService/mainService/metadata.xml",
+          "odataVersion": "4.0"
+        }
+      }
+    }
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "icons": {
+      "icon": "",
+      "favIcon": "",
+      "phone": "",
+      "phone@2": "",
+      "tablet": "",
+      "tablet@2": ""
+    },
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
+  },
+  "sap.ui5": {
+    "flexEnabled": true,
+    "dependencies": {
+      "minUI5Version": "1.149.0",
+      "libs": {
+        "sap.m": {},
+        "sap.ui.core": {},
+        "sap.ui.layout": {},
+        "sap.ui.unified": {}
+      }
+    },
+    "contentDensities": {
+      "compact": true,
+      "cozy": true
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "nwproductsdata.i18n.i18n"
+        }
+      },
+      "": {
+        "dataSource": "mainService",
+        "preload": true,
+        "settings": {
+          "operationMode": "Server",
+          "autoExpandSelect": true,
+          "earlyRequests": true
+        }
+      }
+    },
+    "resources": {
+      "css": [
+        {
+          "uri": "css/style.css"
+        }
+      ]
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "viewType": "XML",
+        "viewPath": "sumit.view",
+        "controlId": "app",
+        "controlAggregation": "pages",
+        "async": true
+      },
+      "routes": [
+        {
+          "pattern": "",
+          "name": "dashboard",
+          "target": "dashboard"
+        },
+        {
+          "pattern": "hod",
+          "name": "hod",
+          "target": "hod"
+        }
+      ],
+      "targets": {
+        "dashboard": {
+          "viewName": "Dashboard",
+          "viewType": "XML"
+        },
+        "hod": {
+          "viewName": "HODDashboard",
+          "viewType": "XML"
+        }
+      }
+    },
+    "rootView": {
+      "viewName": "sumit.view.App",
+      "type": "XML",
+      "id": "App",
+      "async": true
+    }
+  },
+  "sap.cloud": {
+    "public": true,
+    "service": "nwproductsdata"
+  }
+}
+
+### FILE: ./webapp/test/unit/controller/View1.controller.js
+/*global QUnit*/
+sap.ui.define([
+	"nwproductsdata/controller/View1.controller"
+], function (Controller) {
+	"use strict";
+	QUnit.module("View1 Controller");
+	QUnit.test("I should test the View1 controller", function (assert) {
+		var oAppController = new Controller();
+		oAppController.onInit();
+		assert.ok(oAppController);
+	});
+});
+
+### FILE: ./webapp/view/App.view.xml
+<mvc:View
+    controllerName="sumit.controller.App"
+    displayBlock="true"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m">
+    <App id="app"/>
+</mvc:View>
+
+### FILE: ./webapp/view/BookingDialog.fragment.xml
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:l="sap.ui.layout"
+    xmlns:unified="sap.ui.unified"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        title="{= ${/selectedRoomType} === 'MEETING' ? 'Book Meeting Room' : 'Book Conference Room' }"
+        draggable="true"
+        resizable="true"
+        contentWidth="900px"
+        contentHeight="600px">
+        <IconTabBar id="bookingTabs" expandable="false">
+            <items>
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 1: APPLICATION FORM -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="Application Form">
+                    <f:SimpleForm
+                        editable="true"
+                        layout="ResponsiveGridLayout"
+                        columnsL="2"
+                        columnsM="2"
+                        labelSpanL="4"
+                        labelSpanM="4"
+                        emptySpanL="0"
+                        emptySpanM="0"
+                        class="sapUiSmallMargin">
+                        <!-- DATE -->
+                        <Label text="Date Of Initiation"/>
+                        <DatePicker
+                            value="{/startDate}"
+                            editable="false"/>
+                        <!-- BOOKING -->
+                        <Label text="Booking Required for*"/>
+                        <Select/>
+                        <!-- ROOM TYPE ✅ BOUND -->
+                        <Label
+                            text="{= ${/selectedRoomType} === 'MEETING'
+                                ? 'Meeting Room*'
+                                : 'Conference Room*' }"/>
+                        <Select
+                            id="dlgRoomType"
+                            selectedKey="{/booking/roomType}"
+                            items="{/selectedRooms}">
+                            <core:Item key="{key}" text="{text}"/>
+                        </Select>
+                        <!-- FACILITY -->
+                        <Label text="Available Facility"/>
+                        <Input
+                            value="NO VC FACILITIES / MONITOR / PROJECTOR"
+                            editable="false"/>
+                        <!-- START -->
+                            <Label text="Start Date &amp; Time*"/>
+                            <HBox width="100%">
+                                <DatePicker
+                                    value="{/booking/date}"
+                                    width="70%"
+                                    class="sapUiSmallMarginEnd"/>
+                                <TimePicker
+                                    value="{/booking/startTime}"
+                                    width="30%"/>
+                            </HBox>
+                        <!-- END -->
+                        <Label text="End Date &amp; Time*"/>
+                        <HBox width="100%">
+                            <DatePicker
+                                value="{/booking/date}"
+                                width="65%"
+                                class="sapUiSmallMarginEnd"/>
+                            <TimePicker
+                                width="35%"
+                                value="{/booking/endTime}"
+                                class="sapUiSmallMarginEnd"/>
+                        </HBox>
+                        <!-- PERSONS ✅ BOUND -->
+                        <Label text="No. Of Person Attending"/>
+                        <Input value="{/booking/persons}"/>
+                        <!-- DESCRIPTION ✅ BOUND -->
+                        <Label text="Reason For Booking"/>
+                        <TextArea value="{/booking/description}"/>
+                        <!-- DOCUMENTS -->
+                        <Label text="Documents"/>
+                        <HBox>
+                            <VBox class="sapUiSmallMarginEnd">
+                                <Label text="Note Sheet"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+                            <VBox class="sapUiSmallMarginEnd">
+                                <Label text="Approver Document"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+                            <VBox>
+                                <Label text="Other Document"/>
+                                <unified:FileUploader width="150px"/>
+                            </VBox>
+                        </HBox>
+                    </f:SimpleForm>
+                </IconTabFilter>
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 2: ACTION -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="Action To Be Taken">
+                    <f:SimpleForm
+                        editable="true"
+                        layout="ResponsiveGridLayout"
+                        columnsL="2"
+                        columnsM="2"
+                        class="sapUiSmallMargin">
+                        <!-- Action -->
+                        <Label text="Action*"/>
+                        <Select>
+                            <items>
+                                <core:Item text="Forward for Approval"/>
+                            </items>
+                        </Select>
+                        <!-- HOD ID -->
+                        <Label text="HOD ID*"/>
+                        <Input value="1155"/>
+                        <!-- HOD Name -->
+                        <Label text="HOD Name*"/>
+                        <Input value="Mukul Agarwal"/>
+                        <!-- Subsidiary -->
+                        <Label text="HOD Subsidiary"/>
+                        <Input value="CIL" editable="false"/>
+                        <!-- Area -->
+                        <Label text="HOD Area"/>
+                        <Input value="CIL HQ" editable="false"/>
+                        <!-- Unit -->
+                        <Label text="HOD Unit"/>
+                        <Input value="CIL HQ" editable="false"/>
+                        <!-- Department -->
+                        <Label text="HOD Department"/>
+                        <Input value="Company Secretariat" editable="false"/>
+                        <!-- Designation -->
+                        <Label text="HOD Designation"/>
+                        <Input value="Head Of Department" editable="false"/>
+                        <!-- Remarks -->
+                        <Label text="Remarks*"/>
+                        <TextArea rows="4" value="Forwarding for HOD's approval."/>
+                    </f:SimpleForm>
+                </IconTabFilter>
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 3: EMAIL -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="E-Mail Notification">
+                    <VBox class="sapUiSmallMargin">
+                        <Label text="Mail To"/>
+                        <Input value="arun@example.com"/>
+                        <Label text="Mail CC"/>
+                        <Input value="hod@example.com"/>
+                        <Label text="Mail Subject"/>
+                        <Input value="Booking of Conference Room"/>
+                        <Label text="Mail Body"/>
+                        <TextArea rows="6"
+                            value="Hi Sir,
+Please find the details along with this notification.
+Regards,
+ERP HR team CIL"/>
+                    </VBox>
+                </IconTabFilter>
+            </items>
+        </IconTabBar>
+        <!-- ===================================================== -->
+        <!-- ✅ FOOTER -->
+        <!-- ===================================================== -->
+        <beginButton>
+            <Button text="Submit" type="Emphasized" press="onSubmitBooking"/>
+        </beginButton>
+        <endButton>
+            <Button text="Cancel" press="onCancelDialog"/>
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>
+
+### FILE: ./webapp/view/BookingPopover.fragment.xml
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+    <Popover placement="Auto" contentWidth="300px">
+        <customHeader>
+            <Bar>
+                <contentLeft>
+                    <Title text="Booking Details"/>
+                </contentLeft>
+                <contentRight>
+                    <Button icon="sap-icon://decline" press="onClosePopover"/>
+                </contentRight>
+            </Bar>
+        </customHeader>
+        <List items="{/}">
+            <items>
+                <CustomListItem>
+                    <VBox>
+                        <!-- ✅ HEADER ROW -->
+                        <HBox justifyContent="SpaceBetween" alignItems="Center">
+                            <HBox alignItems="Center" wrap="NoWrap">
+                                <core:Icon
+                                    src="{path:'status', formatter:'._getStatusIcon'}"
+                                    color="{path:'status', formatter:'._getStatusColor'}"
+                                    class="sapUiTinyMarginnyMarginEnd" />
+                                <Text 
+                                    text="{title}"
+                                    wrapping="false"
+                                    class="sapUiTinyMarginEnd" />
+                                <Text 
+                                    text="{= ${roomType} + ' | ' + ${startTime} + ' - ' + ${endTime} }"
+                                    class="sapUiTinyMarginEnd"/>
+                            </HBox>
+                            <!-- ✅ ACTION BUTTONS -->
+                            <HBox>
+                                <Button
+                                    text="Edit"
+                                    type="Transparent"
+                                    press="onEditBooking"
+                                    enabled="{= ${status} === &quot;NEW&quot; }" />
+                                <Button
+                                    text="Cancel"
+                                    type="Negative"
+                                    press="onCancelSingleBooking"
+                                    enabled="{= ${status} !== &quot;CANCELLED&quot; &amp;&amp; ${status} !== &quot;ADMIN_APPROVED&quot; }" />
+                                <Button
+                                    text="Approve"
+                                    type="Accept"
+                                    press="onApproveBooking"
+                                    visible="{=
+                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
+                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                    }" />
+                                <Button
+                                    text="Reject"
+                                    type="Reject"
+                                    press="onRejectBooking"
+                                    visible="{=
+                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
+                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                    }" />
+                            </HBox>
+                        </HBox>
+                        <!-- ✅ HISTORY SECTION -->
+                        <VBox class="sapUiTinyMarginTop">
+                            <Text text="History:"/>
+                            <VBox items="{history}">
+                                <items>
+                                    <Text
+                                        text="{= ${role} + ' : ' + ${action} + ' (' + ${date}.slice(11,16) + ')' }"
+                                        class="sapUiTinyMarginBegin" />
+                                </items>
+                            </VBox>
+                        </VBox>
+                    </VBox>
+                </CustomListItem>
+            </items>
+        </List>
+        <footer>
+            <Toolbar>
+                <Button
+                    text="Create Booking"
+                    press="onCreateFromPopover"
+                    visible="{= ${/currentView} === &quot;EMPLOYEE&quot; }"/>
+                <ToolbarSpacer/>
+                <Button text="Close" press="onClosePopover"/>
+            </Toolbar>
+        </footer>
+    </Popover>
+</core:FragmentDefinition>
+
+### FILE: ./webapp/view/Dashboard.view.xml
+<mvc:View
+    controllerName="sumit.controller.Dashboard"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:unified="sap.ui.unified"
+    xmlns:l="sap.ui.layout">
+    <HBox width="100%" height="100%" class="sapUiSmallMargin">
+        <!-- LEFT PANEL -->
+        <VBox width="260px" class="sapUiSmallMargin sapUiContentPadding">
+            <Title text="Booking" level="H4"/>
+            <Label text="Subsidiary :" />
+            <Select id="subsidiary">
+                <items>
+                    <core:Item key="CIL" text="CIL"/>
+                </items>
+            </Select>
+            <Label text="Area :" />
+            <Select id="area">
+                <items>
+                    <core:Item key="HQ" text="CIL HQ"/>
+                </items>
+            </Select>
+            <Label text="Unit :" />
+            <Select id="unit">
+                <items>
+                    <core:Item key="HQ" text="CIL HQ"/>
+                </items>
+            </Select>
+            <Label text="Room Type *" required="true"/>
+            <Select id="roomType" change="onRoomTypeChange">
+                <items>
+                    <core:Item key="" text="--Select--"/>
+                    <core:Item key="MEETING" text="Meeting Room"/>
+                    <core:Item key="CONFERENCE" text="Conference Room"/>
+                </items>
+            </Select>
+            <Button
+                id="filterBtn"
+                text="Filter"
+                type="Emphasized"
+                press="onFilterPress"
+                class="sapUiSmallMarginTop"/>
+        </VBox>
+        <!-- RIGHT CALENDAR -->
+        <VBox width="100%" height="100%" class="sapUiSmallMargin">
+            <SegmentedButton selectedKey="{/currentView}" selectionChange="onViewChange" class="sapUiSmallMarginBottom">
+                <items>
+                    <SegmentedButtonItem key="EMPLOYEE" text="Employee"/>
+                    <SegmentedButtonItem key="HOD" text="HOD"/>
+                    <SegmentedButtonItem key="ADMIN" text="Admin"/>
+                </items>
+            </SegmentedButton>
+            <unified:Calendar
+                id="calendar"
+                width="100%"
+                select="onDateSelect"
+                specialDates="{/calendarDates}">
+                <unified:specialDates>
+                    <unified:DateTypeRange
+                        startDate="{path: 'date', formatter: '.formatDate'}"
+                        type="{type}"
+                        tooltip="{tooltip}"/>
+                </unified:specialDates>
+            </unified:Calendar>
+        </VBox>
+    </HBox>
+</mvc:View>
+
+### FILE: ./webapp/view/HODDashboard.view.xml
+<mvc:View
+    controllerName="sumit.controller.HODDashboard"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc">
+    <Page title="HOD Dashboard">
+        <HBox width="100%">
+            <!-- ✅ LEFT: QUEUE LIST -->
+            <VBox width="30%" class="sapUiSmallMargin">
+                <Title text="Queues" />
+                <List mode="SingleSelectMaster">
+                    <StandardListItem title="ConfRoomBooking_HOD" selected="true"/>
+                </List>
+            </VBox>
+            <!-- ✅ RIGHT: REQUEST INBOX -->
+            <VBox width="70%" class="sapUiSmallMargin">
+                <Title text="Pending Requests" />
+                <Table items="{
+                    path: '/bookings',
+                    templateShareable: false,
+                    filters: [
+                        {
+                            path: 'status',
+                            operator: 'EQ',
+                            value1: 'NEW'
+                        }
+                    ]
+                }">
+                    <columns>
+                        <Column>
+                            <Text text="Actions"/>
+                        </Column>
+                        <Column>
+                            <Text text="Room"/>
+                        </Column>
+                        <Column>
+                            <Text text="Date"/>
+                        </Column>
+                        <Column>
+                            <Text text="Time"/>
+                        </Column>
+                        <Column>
+                            <Text text="Status"/>
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem press="onOpenRequest" type="Active">
+                            <cells>
+                                <Text text="{roomType}" />
+                                <Text text="{date}" />
+                                <Text text="{= ${startTime} + ' - ' + ${endTime} }" />
+                                <ObjectStatus text="{status}" />                                
+                                <HBox>
+                                    <Button
+                                        text="Approve"
+                                        type="Accept"
+                                        press=".onApproveBooking" />
+                                    <Button
+                                        text="Reject"
+                                        type="Reject"
+                                        press=".onRejectBooking"
+                                        class="sapUiSmallMarginBegin" />
+                                </HBox>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </HBox>
+    </Page>
+</mvc:View>
+
+### FILE: ./webapp/view/View1.view.xml
+<mvc:View controllerName="nwproductsdata.controller.View1"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m">
+    <Page id="page" title="{i18n>title}">
+    </Page>
+</mvc:View>
+
+### FILE: ./xs-app.json
+{
+  "welcomeFile": "/index.html",
+  "authenticationMethod": "route",
+  "routes": [
+    {
+      "source": "^/V4/(.*)$",
+      "target": "/V4/$1",
+      "destination": "northwind",
+      "authenticationType": "none",
+      "csrfProtection": false
+    },
+    {
+      "source": "^/resources/(.*)$",
+      "target": "/resources/$1",
+      "authenticationType": "none",
+      "destination": "ui5"
+    },
+    {
+      "source": "^/test-resources/(.*)$",
+      "target": "/test-resources/$1",
+      "authenticationType": "none",
+      "destination": "ui5"
+    },
+    {
+      "source": "^(.*)$",
+      "target": "$1",
+      "service": "html5-apps-repo-rt",
+      "authenticationType": "xsuaa"
+    }
+  ]
+}
+
+### FILE: ./xs-security.json
+{
+  "xsappname": "nwproductsdata",
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.Employee",
+      "description": "Employee access"
+    },
+    {
+      "name": "$XSAPPNAME.Admin",
+      "description": "Admin access"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "Employee",
+      "description": "Employee role",
+      "scope-references": [
+        "$XSAPPNAME.Employee"
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Admin role",
+      "scope-references": [
+        "$XSAPPNAME.Admin"
+      ]
+    }
+  ]
+}
+

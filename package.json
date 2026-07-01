@@ -8,16 +8,20 @@
     "sapui5"
   ],
   "main": "webapp/index.html",
-  "dependencies": {},
+  "dependencies": {
+    "@sap/cds": "^9"
+  },
   "devDependencies": {
-    "@ui5/cli": "^4.0.33",
-    "@sap/ux-ui5-tooling": "1",
+    "@cap-js/sqlite": "^2.4",
     "@sap-ux/eslint-plugin-fiori-tools": "^10.0.0",
-    "eslint": "^10",
     "@sap-ux/ui5-middleware-fe-mockserver": "2",
-    "ui5-task-zipper": "^3.4.x",
+    "@sap/cds-dk": "^9",
+    "@sap/ux-ui5-tooling": "1",
+    "@ui5/cli": "^4.0.33",
+    "eslint": "^10",
+    "mbt": "^1.2.49",
     "rimraf": "^5.0.5",
-    "mbt": "^1.2.49"
+    "ui5-task-zipper": "^3.4.x"
   },
   "scripts": {
     "start": "fiori run --open \"test/flp.html#app-preview\"",
@@ -35,5 +39,6 @@
     "build:mta": "rimraf resources mta_archives && mbt build",
     "undeploy": "cf undeploy nwproductsdata --delete-services --delete-service-keys --delete-service-brokers"
   },
-  "sapuxLayer": "CUSTOMER_BASE"
+  "sapuxLayer": "CUSTOMER_BASE",
+  "private": true
 }

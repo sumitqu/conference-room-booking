@@ -266,7 +266,7 @@ onDateSelect: function (oEvent) {
             const oModel = this.getView().getModel();
             const aBookings = oModel.getProperty("/bookings");
 
-            const index = aBookings.findIndex(b => b.id === oSelectedBooking.id);
+            const index = aBookings.findIndex(b => b.ID === oSelectedBooking.ID);
 
             if (index !== -1) {
 
@@ -437,32 +437,42 @@ onDateSelect: function (oEvent) {
     }
 
     // ✅ EDIT / CREATE
-    if (this._editingBooking) {
+// ✅ SAVE TO BACKEND
+    const oPayload = {
+        roomType: oBooking.roomType,
+        date: oBooking.date,
+        startTime: oBooking.startTime,
+        endTime: oBooking.endTime,
+        title: oBooking.title,
+        description: oBooking.description,
+        persons: Number(oBooking.persons) || 0,
+        status: oBooking.status,
+        currentStage: oBooking.currentStage,
+        createdBy: "CURRENT_USER"
+    };
 
-        const index = aBookings.findIndex(b => b.id === this._editingBooking.id);
+    fetch("/booking-api/odata/v4/booking/Bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(oPayload)
+    })
+        .then(res => res.json())
+        .then(() => {
+            return fetch("/booking-api/odata/v4/booking/Bookings");
+        })
+        .then(res => res.json())
+        .then(data => {
+            oModel.setProperty("/bookings", data.value || []);
+            this._updateCalendarDates();
+        })
+        .catch(err => {
+            sap.m.MessageBox.error("Failed to save booking");
+            console.error(err);
+        });
 
-        if (index !== -1) {
-            aBookings[index] = { ...aBookings[index], ...oBooking };
-        }
-
-        this._editingBooking = null;
-        sap.m.MessageToast.show("Booking Updated");
-
-    } else {
-
-        aBookings.push(oBooking);
-        sap.m.MessageToast.show("Booking Created");
-    }
-
-    // ✅ SAVE
-    oModel.setProperty("/bookings", [...aBookings]);
-
+    sap.m.MessageToast.show("Booking Created");
     // ✅ RESET
     oModel.setProperty("/booking", {});
-
-    // ✅ REFRESH
-    this._updateCalendarDates();
-
     // ✅ CLOSE
     this._oDialog.close();
 },
@@ -524,118 +534,63 @@ onViewChange: function (oEvent) {
             },
 
 
-            onApproveBooking: function (oEvent) {
+onApproveBooking: function (oEvent) {
+    const oContext = oEvent.getSource().getBindingContext();
+    const oBooking = oContext.getObject();
+    const oModel = this.getView().getModel();
 
-            const oContext = oEvent.getSource().getBindingContext();
-            const oBooking = oContext.getObject();
+    let sNewStatus, sNewStage;
+    if (oBooking.status === "NEW") {
+        sNewStatus = "HOD_APPROVED";
+        sNewStage = "ADMIN";
+    } else if (oBooking.status === "HOD_APPROVED") {
+        sNewStatus = "ADMIN_APPROVED";
+        sNewStage = "COMPLETED";
+    } else {
+        return;
+    }
 
-            const oModel = this.getView().getModel();
-            const aBookings = oModel.getProperty("/bookings");
-
-            const index = aBookings.findIndex(b => b.id === oBooking.id);
-
-            if (index === -1) {
-                return;
-            }
-
-            // ✅ HOD Approval
-            if (oBooking.status === "NEW") {
-
-                aBookings[index].status = "HOD_APPROVED";
-                aBookings[index].currentStage = "ADMIN";
-
-                aBookings[index].history.push({
-                    role: "HOD",
-                    action: "APPROVED",
-                    by: "HOD_USER",
-                    date: new Date().toISOString(),
-                    remarks: "Approved by HOD"
-                });
-
-            } 
-            // ✅ ADMIN Approval (FINAL)
-            else if (oBooking.status === "HOD_APPROVED") {
-
-                aBookings[index].status = "ADMIN_APPROVED";
-                aBookings[index].currentStage = "COMPLETED";
-
-                aBookings[index].history.push({
-                    role: "ADMIN",
-                    action: "APPROVED",
-                    by: "ADMIN_USER",
-                    date: new Date().toISOString(),
-                    remarks: "Final approval by Admin"
-                });
-            } 
-            else {
-                return; // 🚫 block invalid state
-            }
-
-            // ✅ Update color
-            aBookings[index].type = this._getTypeByStatus("APPROVED");
-
-            // ✅ Update model
-            oModel.setProperty("/bookings", [...aBookings]);
-
-            // ✅ Refresh calendar
+    fetch(`/booking-api/odata/v4/booking/Bookings(${oBooking.ID})`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: sNewStatus, currentStage: sNewStage })
+    })
+        .then(() => fetch("/booking-api/odata/v4/booking/Bookings"))
+        .then(res => res.json())
+        .then(data => {
+            oModel.setProperty("/bookings", data.value || []);
             this._updateCalendarDates();
-        },
-        onRejectBooking: function (oEvent) {
+        })
+        .catch(err => {
+            sap.m.MessageBox.error("Failed to approve booking");
+            console.error(err);
+        });
+},
+onRejectBooking: function (oEvent) {
+    const oContext = oEvent.getSource().getBindingContext();
+    const oBooking = oContext.getObject();
+    const oModel = this.getView().getModel();
 
-        const oContext = oEvent.getSource().getBindingContext();
-        const oBooking = oContext.getObject();
+    if (oBooking.status !== "NEW" && oBooking.status !== "HOD_APPROVED") {
+        return;
+    }
 
-        const oModel = this.getView().getModel();
-        const aBookings = oModel.getProperty("/bookings");
-
-        const index = aBookings.findIndex(b => b.id === oBooking.id);
-
-        if (index === -1) {
-            return;
-        }
-
-        // ✅ HOD Reject
-        if (oBooking.status === "NEW") {
-
-            aBookings[index].status = "REJECTED";
-            aBookings[index].currentStage = "COMPLETED";
-
-            aBookings[index].history.push({
-                role: "HOD",
-                action: "REJECTED",
-                by: "HOD_USER",
-                date: new Date().toISOString(),
-                remarks: "Rejected by HOD"
-            });
-
-        } 
-        // ✅ ADMIN Reject
-        else if (oBooking.status === "HOD_APPROVED") {
-
-            aBookings[index].status = "REJECTED";
-            aBookings[index].currentStage = "COMPLETED";
-
-            aBookings[index].history.push({
-                role: "ADMIN",
-                action: "REJECTED",
-                by: "ADMIN_USER",
-                date: new Date().toISOString(),
-                remarks: "Rejected by Admin"
-            });
-        } 
-        else {
-            return; // 🚫 block invalid state
-        }
-
-        // ✅ Update color
-        aBookings[index].type = this._getTypeByStatus("REJECTED");
-
-        // ✅ Update model
-        oModel.setProperty("/bookings", [...aBookings]);
-
-        // ✅ Refresh calendar
-        this._updateCalendarDates();
-    },        
+    fetch(`/booking-api/odata/v4/booking/Bookings(${oBooking.ID})`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "REJECTED", currentStage: "COMPLETED" })
+    })
+        .then(() => fetch("/booking-api/odata/v4/booking/Bookings"))
+        .then(res => res.json())
+        .then(data => {
+            oModel.setProperty("/bookings", data.value || []);
+            this._updateCalendarDates();
+        })
+        .catch(err => {
+            sap.m.MessageBox.error("Failed to reject booking");
+            console.error(err);
+        });
+},        
 
         // ✅ FILTER VALIDATION
         onRoomTypeChange: function (oEvent) {

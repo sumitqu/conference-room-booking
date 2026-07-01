@@ -1,0 +1,68 @@
+<mvc:View
+    controllerName="sumit.controller.AdminDashboard"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc">
+    <Page title="Admin Dashboard">
+        <HBox width="100%">
+            <VBox width="30%" class="sapUiSmallMargin">
+                <Title text="Queues" />
+                <List mode="SingleSelectMaster">
+                    <StandardListItem title="ConfRoomBooking_Admin" selected="true"/>
+                </List>
+            </VBox>
+            <VBox width="70%" class="sapUiSmallMargin">
+                <Title text="Pending Final Approvals" />
+                <Table items="{
+                    path: '/bookings',
+                    templateShareable: false,
+                    filters: [
+                        {
+                            path: 'status',
+                            operator: 'EQ',
+                            value1: 'HOD_APPROVED'
+                        }
+                    ]
+                }">
+                    <columns>
+                        <Column>
+                            <Text text="Actions"/>
+                        </Column>
+                        <Column>
+                            <Text text="Room"/>
+                        </Column>
+                        <Column>
+                            <Text text="Date"/>
+                        </Column>
+                        <Column>
+                            <Text text="Time"/>
+                        </Column>
+                        <Column>
+                            <Text text="Status"/>
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem type="Active">
+                            <cells>
+                                <Text text="{roomType}" />
+                                <Text text="{date}" />
+                                <Text text="{= ${startTime} + ' - ' + ${endTime} }" />
+                                <ObjectStatus text="{status}" />
+                                <HBox>
+                                    <Button
+                                        text="Approve"
+                                        type="Accept"
+                                        press=".onApproveBooking" />
+                                    <Button
+                                        text="Reject"
+                                        type="Reject"
+                                        press=".onRejectBooking"
+                                        class="sapUiSmallMarginBegin" />
+                                </HBox>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </HBox>
+    </Page>
+</mvc:View>

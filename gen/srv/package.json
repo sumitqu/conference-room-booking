@@ -1,0 +1,27 @@
+{
+  "name": "nwproductsdata-srv",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@cap-js/sqlite": "^2.4.0",
+    "@sap/cds": "^9",
+    "@sap/xssec": "^4",
+    "express": "^4"
+  },
+  "scripts": {
+    "start": "node node_modules/.bin/cds-deploy && node node_modules/.bin/cds-serve"
+  },
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "sqlite",
+        "credentials": {
+          "url": "db.sqlite"
+        }
+      }
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

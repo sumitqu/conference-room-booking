@@ -3,16 +3,16 @@
   "tenant-mode": "dedicated",
 
   "scopes": [
-    {
-      "name": "$XSAPPNAME.Employee",
-      "description": "Employee access"
-    },
-    {
-      "name": "$XSAPPNAME.Admin",
-      "description": "Admin access"
-    }
-  ],
-
+      {"name": "$XSAPPNAME.Employee",
+        "description": "Employee access"},
+      {"name": "$XSAPPNAME.Admin",
+        "description": "Admin access"},
+      {
+        "name": "$XSAPPNAME.HOD",
+        "description": "HOD access"
+      }
+    ],
+  "attributes": [],
   "role-templates": [
     {
       "name": "Employee",
@@ -26,6 +26,13 @@
       "description": "Admin role",
       "scope-references": [
         "$XSAPPNAME.Admin"
+      ]
+    },
+    {
+      "name": "HOD",
+      "description": "HOD role",
+      "scope-references": [
+        "$XSAPPNAME.HOD"
       ]
     }
   ]

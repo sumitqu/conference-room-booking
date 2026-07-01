@@ -101,7 +101,13 @@
           "pattern": "hod",
           "name": "hod",
           "target": "hod"
+        },
+        {
+          "pattern": "admin",
+          "name": "admin",
+          "target": "admin"
         }
+
       ],
       "targets": {
         "dashboard": {
@@ -110,6 +116,10 @@
         },
         "hod": {
           "viewName": "HODDashboard",
+          "viewType": "XML"
+        },
+          "admin": {
+          "viewName": "AdminDashboard",
           "viewType": "XML"
         }
       }

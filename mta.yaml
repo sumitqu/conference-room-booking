@@ -3,14 +3,55 @@ ID: nwproductsdata
 description: Booking Management System
 version: 0.0.1
 modules:
-- name: nwproductsdata-approuter
-  type: approuter.nodejs
-  path: approuter
-  build-parameters:
-    builder: npm
-  parameters:
-    memory: 128M
-    buildpack: nodejs_buildpack
-resources: []
+  - name: nwproductsdata-approuter
+    type: approuter.nodejs
+    path: approuter
+    build-parameters:
+      builder: npm
+    parameters:
+      memory: 128M
+      buildpack: nodejs_buildpack
+    requires:
+      - name: nwproductsdata-uaa
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+
+  - name: nwproductsdata-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      memory: 256M
+      buildpack: nodejs_buildpack
+    build-parameters:
+      builder: npm-ci
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: nwproductsdata-uaa
+
+resources:
+  - name: nwproductsdata-uaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: nwproductsdata-${space}
+        tenant-mode: dedicated
+
 parameters:
   enable-parallel-deployments: true
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production

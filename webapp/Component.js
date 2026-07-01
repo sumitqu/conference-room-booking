@@ -12,23 +12,50 @@ sap.ui.define([
             ]
         },
         init() {
-
-            // ✅ call base init
             UIComponent.prototype.init.apply(this, arguments);
-
-            // ✅ device model (keep)
             this.setModel(models.createDeviceModel(), "device");
 
-            // ✅ ✅ ADD THIS: MAIN APP MODEL
             const oModel = new sap.ui.model.json.JSONModel({
                 bookings: [],
                 booking: {},
                 currentView: "EMPLOYEE"
             });
+            this.setModel(oModel);
+            // Fetch real bookings from backend
+            fetch("/booking-api/odata/v4/booking/Bookings")
+                .then(res => res.json())
+                .then(data => {
+                    oModel.setProperty("/bookings", data.value || []);
+                })
+                .catch(err => console.error("Failed to load bookings", err));
 
-            this.setModel(oModel);   // ✅ CRITICAL LINE
+            // Fetch real user role from approuter
+            fetch("/user-api/currentUser")
+                .then(res => res.json())
+                .then(oUser => {
+                    const aScopes = typeof oUser.scopes === "string"
+    ? oUser.scopes.split(",").map(s => s.trim())
+    : (Array.isArray(oUser.scopes) ? oUser.scopes : []);
+                    let sRole = "EMPLOYEE";
+                    if (aScopes.some(s => s.includes(".Admin"))) {
+                        sRole = "ADMIN";
+                    } else if (aScopes.some(s => s.includes(".HOD"))) {
+                        sRole = "HOD";
+                    }
+                    oModel.setProperty("/currentView", sRole);
+                    oModel.setProperty("/userName", oUser.name || "");
 
-            // ✅ enable routing
+                    if (sRole === "HOD") {
+                        this.getRouter().navTo("hod");
+                    }
+                    else if (sRole === "ADMIN") {
+                        this.getRouter().navTo("admin");
+                    }
+                })
+                .catch(err => {
+                    console.error("Failed to fetch user info", err);
+                });
+
             this.getRouter().initialize();
         }
     });
