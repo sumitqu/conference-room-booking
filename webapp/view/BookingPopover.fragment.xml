@@ -74,19 +74,6 @@
 
                         </HBox>
 
-                        <!-- ✅ HISTORY SECTION -->
-                        <VBox class="sapUiTinyMarginTop">
-                            <Text text="History:"/>
-
-                            <VBox items="{history}">
-                                <items>
-                                    <Text
-                                        text="{= ${role} + ' : ' + ${action} + ' (' + ${date}.slice(11,16) + ')' }"
-                                        class="sapUiTinyMarginBegin" />
-                                </items>
-                            </VBox>
-                        </VBox>
-
                     </VBox>
                 </CustomListItem>
 

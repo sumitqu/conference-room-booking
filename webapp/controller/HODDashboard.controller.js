@@ -36,7 +36,9 @@ onApproveBooking: function (oEvent) {
         .then(() => fetch("/booking-api/odata/v4/booking/Bookings"))
         .then(res => res.json())
         .then(data => {
-            oModel.setProperty("/bookings", data.value || []);
+            oModel.setProperty("/bookings", data.value || []);            
+            oModel.refresh(true);
+            this._updateCalendar();
         })
         .catch(err => {
             sap.m.MessageBox.error("Failed to approve booking");
@@ -57,7 +59,10 @@ onRejectBooking: function (oEvent) {
         .then(() => fetch("/booking-api/odata/v4/booking/Bookings"))
         .then(res => res.json())
         .then(data => {
-            oModel.setProperty("/bookings", data.value || []);
+            oModel.setProperty("/bookings", data.value || []);            
+            oModel.refresh(true);
+            this._updateCalendar();
+
         })
         .catch(err => {
             sap.m.MessageBox.error("Failed to reject booking");

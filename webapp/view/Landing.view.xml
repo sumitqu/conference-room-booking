@@ -1,0 +1,10 @@
+<mvc:View
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    controllerName="sumit.controller.Landing">
+
+    <Page showHeader="false">
+        <BusyIndicator visible="true"/>
+    </Page>
+
+</mvc:View>

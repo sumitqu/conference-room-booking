@@ -15,14 +15,23 @@ sap.ui.define([
 
             const oModel = this.getOwnerComponent().getModel()
             this.getView().setModel(oModel);
+            this._updateCalendarDates();
            
         },
         _updateCalendarDates: function () {
+            
+            
+
+            console.log("=== UPDATE CALENDAR START ===");
 
             const oModel = this.getView().getModel();
             const aBookings = oModel.getProperty("/bookings");
 
+            console.log("Bookings:", aBookings);
+
             const oGrouped = {};
+
+            
 
             // ✅ Group bookings by date
             aBookings.forEach(b => {
@@ -59,7 +68,7 @@ sap.ui.define([
                     });
 
             });
-
+            console.log("Calendar Dates:", aCalendarDates);
             oModel.setProperty("/calendarDates", aCalendarDates);
         },
 onDateSelect: function (oEvent) {
@@ -193,10 +202,23 @@ onDateSelect: function (oEvent) {
 
             // ✅ prefill dialog
             setTimeout(() => {
-                Fragment.byId("bookingDialog", "dlgRoomType").setSelectedKey(oBooking.roomType);
-                Fragment.byId("bookingDialog", "dlgTitle").setValue(oBooking.title);
-                Fragment.byId("bookingDialog", "dlgDesc").setValue(oBooking.description);
-                Fragment.byId("bookingDialog", "dlgTime").setValue(oBooking.time || "");
+
+                const oRoomType = Fragment.byId("bookingDialog", "dlgRoomType");
+                const oTitle = Fragment.byId("bookingDialog", "dlgTitle");
+                const oDesc = Fragment.byId("bookingDialog", "dlgDesc");
+
+                if (oRoomType) {
+                    oRoomType.setSelectedKey(oBooking.roomType || "");
+                }
+
+                if (oTitle) {
+                    oTitle.setValue(oBooking.title || "");
+                }
+
+                if (oDesc) {
+                    oDesc.setValue(oBooking.description || "");
+                }
+
             }, 100);
 
             this._oDialog.open();
@@ -219,21 +241,25 @@ onDateSelect: function (oEvent) {
             switch (sStatus) {
                 case "NEW":
                     return "sap-icon://pending";
-                case "APPROVED":
+                case "HOD_APPROVED":
+                    return "sap-icon://accept";
+                case "ADMIN_APPROVED":
                     return "sap-icon://accept";
                 case "REJECTED":
                     return "sap-icon://decline";
                 case "CANCELLED":
                     return "sap-icon://cancel";
                 default:
-                    return "";
+                    return "sap-icon://question-mark";
             }
         },
         _getStatusColor: function (sStatus) {
             switch (sStatus) {
                 case "NEW":
                     return "#f0ab00"; // yellow
-                case "APPROVED":
+                case "HOD_APPROVED":
+                    return "#107e3e"; // green
+                case "ADMIN_APPROVED":
                     return "#107e3e"; // green
                 case "REJECTED":
                     return "#bb0000"; // red
@@ -440,7 +466,9 @@ onDateSelect: function (oEvent) {
 // ✅ SAVE TO BACKEND
     const oPayload = {
         roomType: oBooking.roomType,
-        date: oBooking.date,
+        date: new Date(oBooking.date)
+        .toISOString()
+        .split("T")[0],
         startTime: oBooking.startTime,
         endTime: oBooking.endTime,
         title: oBooking.title,
@@ -476,22 +504,6 @@ onDateSelect: function (oEvent) {
     // ✅ CLOSE
     this._oDialog.close();
 },
-onViewChange: function (oEvent) {
-
-    const sKey = oEvent.getParameter("item").getKey();
-
-    console.log("Selected:", sKey);   // ✅ ADD THIS
-
-    const oRouter = sap.ui.core.UIComponent.getRouterFor(this);
-
-    if (sKey === "HOD") {
-        console.log("Navigating to HOD");   // ✅ ADD THIS
-        oRouter.navTo("hod");
-    }
-},
-
-
-
 
             _isTimeConflict: function (newBooking, allBookings) {
 
@@ -637,6 +649,11 @@ onRejectBooking: function (oEvent) {
             switch (sStatus) {
                 case "NEW":
                     return "Type01";   // Yellow
+                
+                case "HOD_APPROVED":
+                    return "Type02";
+                case "ADMIN_APPROVED":
+                    return "Type03";
                 case "APPROVED":
                     return "Type10";   // Green
                 case "REJECTED":
@@ -647,22 +664,26 @@ onRejectBooking: function (oEvent) {
                     return "Type01";
             }
         },
-        _getPriorityStatusForDate: function (aBookingsForDate) {
+_getPriorityStatusForDate: function (aBookingsForDate) {
 
-            if (aBookingsForDate.some(b => b.status === "APPROVED")) {
-                return "APPROVED";
-            }
+    if (aBookingsForDate.some(b =>
+        b.status === "ADMIN_APPROVED" ||
+        b.status === "HOD_APPROVED" ||
+        b.status === "APPROVED"
+    )) {
+        return "APPROVED";
+    }
 
-            if (aBookingsForDate.some(b => b.status === "NEW")) {
-                return "NEW";
-            }
+    if (aBookingsForDate.some(b => b.status === "NEW")) {
+        return "NEW";
+    }
 
-            if (aBookingsForDate.some(b => b.status === "REJECTED")) {
-                return "REJECTED";
-            }
+    if (aBookingsForDate.some(b => b.status === "REJECTED")) {
+        return "REJECTED";
+    }
 
-            return "CANCELLED";
-        },
+    return "CANCELLED";
+},
         
         formatDate: function (sDate) {
             return sDate ? new Date(sDate) : null;

@@ -6,7 +6,7 @@
     xmlns:unified="sap.ui.unified"
     xmlns:l="sap.ui.layout">
 
-    <HBox width="100%" height="100%" class="sapUiSmallMargin">
+    <HBox visible="{/appReady}" width="100%" height="100%" class="sapUiSmallMargin">
 
         <!-- LEFT PANEL -->
         <VBox width="260px" class="sapUiSmallMargin sapUiContentPadding">
@@ -54,7 +54,7 @@
 
         <!-- RIGHT CALENDAR -->
         <VBox width="100%" height="100%" class="sapUiSmallMargin">
-            <SegmentedButton selectedKey="{/currentView}" selectionChange="onViewChange" class="sapUiSmallMarginBottom">
+            <SegmentedButton enabled="false" selectedKey="{/currentView}" selectionChange="onViewChange" class="sapUiSmallMarginBottom">
                 <items>
                     <SegmentedButtonItem key="EMPLOYEE" text="Employee"/>
                     <SegmentedButtonItem key="HOD" text="HOD"/>
