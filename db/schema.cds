@@ -12,5 +12,6 @@ entity Bookings : cuid, managed {
   persons     : Integer;
   status      : String(20) default 'NEW';
   currentStage: String(20) default 'HOD';
+  assignedAdmin : String(100);
   createdBy   : String(100);
 }

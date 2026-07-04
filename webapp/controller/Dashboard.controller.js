@@ -18,6 +18,28 @@ sap.ui.define([
             this._updateCalendarDates();
            
         },
+        _resetDialogTabAndFields: function () {
+            const oTabBar = sap.ui.core.Fragment.byId("bookingDialog", "bookingTabs")
+                || sap.ui.core.Fragment.byId(this.getView().getId(), "bookingTabs");
+            if (oTabBar) {
+                const aItems = oTabBar.getItems();
+                if (aItems.length > 0) {
+                    oTabBar.setSelectedKey(aItems[0].getKey());
+                }
+            }
+            const oStartTime = sap.ui.core.Fragment.byId("bookingDialog", "dlgStartTime")
+                || sap.ui.core.Fragment.byId(this.getView().getId(), "dlgStartTime");
+            const oEndTime = sap.ui.core.Fragment.byId("bookingDialog", "dlgEndTime")
+                || sap.ui.core.Fragment.byId(this.getView().getId(), "dlgEndTime");
+            if (oStartTime) { oStartTime.setValue(""); }
+            if (oEndTime) { oEndTime.setValue(""); }
+
+            const oNextBtn = sap.ui.core.Fragment.byId("bookingDialog", "btnNext");
+            const oPrevBtn = sap.ui.core.Fragment.byId("bookingDialog", "btnPrev");
+            if (oNextBtn) { oNextBtn.setText("Next"); }
+            if (oPrevBtn) { oPrevBtn.setVisible(false); }
+        },
+
         _updateCalendarDates: function () {
             
             
@@ -25,9 +47,12 @@ sap.ui.define([
             console.log("=== UPDATE CALENDAR START ===");
 
             const oModel = this.getView().getModel();
-            const aBookings = oModel.getProperty("/bookings");
+            const aAllBookings = oModel.getProperty("/bookings") || [];
+            const sFilterRoomType = oModel.getProperty("/selectedRoomType");
 
-            console.log("Bookings:", aBookings);
+            const aBookings = sFilterRoomType
+                ? aAllBookings.filter(b => b.roomType === sFilterRoomType)
+                : aAllBookings;
 
             const oGrouped = {};
 
@@ -71,118 +96,144 @@ sap.ui.define([
             console.log("Calendar Dates:", aCalendarDates);
             oModel.setProperty("/calendarDates", aCalendarDates);
         },
-onDateSelect: function (oEvent) {
+        onDateSelect: function (oEvent) {
 
-    // ✅ STEP 1: Validate Room Type
+            // ✅ STEP 1: Validate Room Type
 
-    const oRoomType = this.byId("roomType");
-    const sRoomType = oRoomType.getSelectedKey(); 
-
-
-    if (!sRoomType) {
-        oRoomType.setValueState("Error");
-        oRoomType.setValueStateText("Room Type is required");
-        sap.m.MessageToast.show("Please select Room Type first");
-        return;
-    }
-
-    oRoomType.setValueState("None");
-
-    const aSelectedDates = oEvent.getSource().getSelectedDates();
-
-    if (aSelectedDates.length === 0) {
-        return;
-    }
-
-    // ✅ STEP 2: Get Selected Date
-    const oSelectedDate = aSelectedDates[0].getStartDate();
-
-    const oModel = this.getView().getModel();
-    oModel.setProperty("/booking/date", oSelectedDate);
-
-    const aBookings = oModel.getProperty("/bookings") || [];
+            const oRoomType = this.byId("roomType");
+            const sRoomType = oRoomType.getSelectedKey(); 
 
 
-
-    // ✅ Step A: find ALL bookings for that date
-    const aAllMatches = aBookings.filter(b =>
-        new Date(b.date).toDateString() === oSelectedDate.toDateString()
-    );
-
-    // ✅ Step B: apply view filter
-    const sView = oModel.getProperty("/currentView");
-
-    const aMatches = aAllMatches.filter(b => {
-
-        if (sView === "EMPLOYEE") return true;
-        if (sView === "HOD") return true;
-        if (sView === "ADMIN") return b.status === "HOD_APPROVED";
-
-        return false;
-    });
-
-    // ✅ STEP 4: SORT
-    const aSortedMatches = [...aMatches].sort((a, b) =>
-        (a.startTime || "").localeCompare(b.startTime || "")
-    );
-
-    // ✅ STEP 5: IF BOOKINGS EXIST → SHOW POPOVER
-    if (aAllMatches.length > 0) {
-
-        // ✅ Safe destroy (fix corrupted popover)
-        if (this._oPopover && this._oPopover.destroy) {
-            this._oPopover.destroy();
-        }
-        this._oPopover = null;
-
-        // ✅ Create new popover
-        Fragment.load({
-            id: this.getView().getId(),
-            name: "sumit.view.BookingPopover",
-            controller: this
-        }).then(function (oPopover) {
-
-            this._oPopover = oPopover;
-            this.getView().addDependent(this._oPopover);
-
-            const oTempModel = new JSONModel(aSortedMatches);
-            this._oPopover.setModel(oTempModel);
-
-            const oDomRef = oEvent.getParameter("domRef");
-
-            if (oDomRef) {
-                this._oPopover.openBy(oDomRef);
-            } else {
-                this._oPopover.openBy(oEvent.getSource());
+            if (!sRoomType) {
+                oRoomType.setValueState("Error");
+                oRoomType.setValueStateText("Room Type is required");
+                sap.m.MessageToast.show("Please select Room Type first");
+                return;
             }
 
-        }.bind(this));
+            oRoomType.setValueState("None");
 
-        return;
-    }
+            const aSelectedDates = oEvent.getSource().getSelectedDates();
 
-    // ✅ STEP 6: NO BOOKINGS → OPEN DIALOG
-    if (!this._oDialog) {
-        this._oDialog = sap.ui.xmlfragment(
-            "bookingDialog",
-            "sumit.view.BookingDialog",
-            this
-        );
-        this.getView().addDependent(this._oDialog);
-    }
+            if (aSelectedDates.length === 0) {
+                return;
+            }
 
-    // ✅ Initialize booking object
-    oModel.setProperty("/booking", {
-        date: oSelectedDate,
-        roomType: sRoomType,
-        startTime: "",
-        endTime: "",
-        description: "",
-        persons: ""
-    });
+            // ✅ STEP 2: Get Selected Date
+            const oSelectedDate = aSelectedDates[0].getStartDate();
 
-    this._oDialog.open();
-},
+            const oModel = this.getView().getModel();
+            oModel.setProperty("/booking/date", oSelectedDate);
+
+            const aBookings = oModel.getProperty("/bookings") || [];
+
+
+
+            // ✅ Step A: find ALL bookings for that date
+            const aAllMatches = aBookings.filter(b =>
+                new Date(b.date).toDateString() === oSelectedDate.toDateString()
+            );
+
+            // ✅ Step B: apply view filter
+            const sView = oModel.getProperty("/currentView");
+
+            const aMatches = aAllMatches.filter(b => {
+
+                if (sView === "EMPLOYEE") return true;
+                if (sView === "HOD") return true;
+                if (sView === "ADMIN") return b.status === "HOD_APPROVED";
+
+                return false;
+            });
+
+            // ✅ STEP 4: SORT
+            const aSortedMatches = [...aMatches].sort((a, b) =>
+                (a.startTime || "").localeCompare(b.startTime || "")
+            );
+
+            // ✅ STEP 5: IF BOOKINGS EXIST → SHOW POPOVER
+            if (aAllMatches.length > 0) {
+
+                // ✅ Safe destroy (fix corrupted popover)
+                if (this._oPopover && this._oPopover.destroy) {
+                    this._oPopover.destroy();
+                }
+                this._oPopover = null;
+
+                // ✅ Create new popover
+                Fragment.load({
+                    id: this.getView().getId(),
+                    name: "sumit.view.BookingPopover",
+                    controller: this
+                }).then(function (oPopover) {
+
+                    this._oPopover = oPopover;
+                    this.getView().addDependent(this._oPopover);
+
+                    const oTempModel = new JSONModel(aSortedMatches);
+                    this._oPopover.setModel(oTempModel, "bookingsList");
+                    this._oPopover.setModel(this.getView().getModel());
+
+                    const oDomRef = oEvent.getParameter("domRef");
+
+                    if (oDomRef) {
+                        this._oPopover.openBy(oDomRef);
+                    } else {
+                        this._oPopover.openBy(oEvent.getSource());
+                    }
+
+                }.bind(this));
+
+                return;
+            }
+
+            // ✅ STEP 6: NO BOOKINGS → OPEN DIALOG
+            if (!this._oDialog) {
+            try {
+
+                this._oDialog = sap.ui.xmlfragment(
+                    "bookingDialog",
+                    "sumit.view.BookingDialog",
+                    this
+                );
+
+                console.log("Fragment loaded:", this._oDialog);
+
+            } catch (e) {
+
+                console.error("Fragment load failed:", e);
+
+            }
+                this.getView().addDependent(this._oDialog);
+            }
+
+            // ✅ Initialize booking object
+            oModel.setProperty("/booking", {
+                date: oSelectedDate,
+                roomType: sRoomType,
+                startTime: "",
+                endTime: "",
+                description: "",
+                persons: ""
+            });
+            const oTabBar = Fragment.byId("bookingDialog", "bookingTabs");
+            const oNextBtn = Fragment.byId("bookingDialog", "btnNext");
+            const oPrevBtn = Fragment.byId("bookingDialog", "btnPrev");
+
+            if (oTabBar) {
+                oTabBar.setSelectedKey("APPLICATION");
+            }
+
+            if (oNextBtn) {
+                oNextBtn.setText("Next");
+            }
+
+            if (oPrevBtn) {
+                oPrevBtn.setVisible(false);
+            }
+
+            this._resetDialogTabAndFields(); this._oDialog.open();
+        },
         onEditBooking: function (oEvent) {
 
             const oContext = oEvent.getSource().getBindingContext();
@@ -221,7 +272,50 @@ onDateSelect: function (oEvent) {
 
             }, 100);
 
-            this._oDialog.open();
+            this._resetDialogTabAndFields(); this._oDialog.open();
+        },
+        onNextTab: function () {
+
+            const oTabBar = Fragment.byId("bookingDialog", "bookingTabs");
+            const oNextBtn = Fragment.byId("bookingDialog", "btnNext");
+
+            const sKey = oTabBar.getSelectedKey();
+
+            if (sKey === "APPLICATION") {
+
+                oTabBar.setSelectedKey("EMAIL");
+                Fragment.byId("bookingDialog", "btnPrev").setVisible(true);
+
+            } else if (sKey === "EMAIL") {
+
+                oTabBar.setSelectedKey("ACTION");
+                oNextBtn.setText("Submit");
+
+            } else if (sKey === "ACTION") {
+
+                this.onSubmitBooking();
+
+            }
+        },
+        onPreviousTab: function () {
+
+            const oTabBar = Fragment.byId("bookingDialog", "bookingTabs");
+            const oNextBtn = Fragment.byId("bookingDialog", "btnNext");
+            const oPrevBtn = Fragment.byId("bookingDialog", "btnPrev");
+
+            const sKey = oTabBar.getSelectedKey();
+
+            if (sKey === "ACTION") {
+
+                oTabBar.setSelectedKey("EMAIL");
+                oNextBtn.setText("Next");
+
+            } else if (sKey === "EMAIL") {
+
+                oTabBar.setSelectedKey("APPLICATION");
+                oPrevBtn.setVisible(false);
+
+            }
         },
         _getStatusState: function (sStatus) {
             switch (sStatus) {
@@ -466,9 +560,14 @@ onDateSelect: function (oEvent) {
 // ✅ SAVE TO BACKEND
     const oPayload = {
         roomType: oBooking.roomType,
-        date: new Date(oBooking.date)
-        .toISOString()
-        .split("T")[0],
+        date: (function (d) {
+            const oD = (d instanceof Date) ? d : new Date(d);
+            return [
+                oD.getFullYear(),
+                String(oD.getMonth() + 1).padStart(2, "0"),
+                String(oD.getDate()).padStart(2, "0")
+            ].join("-");
+        })(oBooking.date),
         startTime: oBooking.startTime,
         endTime: oBooking.endTime,
         title: oBooking.title,
@@ -643,6 +742,10 @@ onRejectBooking: function (oEvent) {
 
             oRoomType.setValueState("None");
 
+            const oModel = this.getView().getModel();
+            oModel.setProperty("/selectedRoomType", sRoomType);
+            this._updateCalendarDates();
+
             MessageToast.show("Filter applied: " + sRoomType);
         },
         _getTypeByStatus: function (sStatus) {
@@ -693,7 +796,7 @@ _getPriorityStatusForDate: function (aBookingsForDate) {
             const oModel = this.getView().getModel();
 
             // ✅ Get selected date from popover context (important)
-            const oPopoverModel = this._oPopover.getModel();
+            const oPopoverModel = this._oPopover.getModel("bookingsList");
             const aBookings = oPopoverModel.getData();
 
             let oDate = null;
@@ -724,12 +827,14 @@ _getPriorityStatusForDate: function (aBookingsForDate) {
                     this._oDialog = oDialog;
                     this.getView().addDependent(this._oDialog);
 
-                    this._oDialog.open();
+                    this._resetDialogTabAndFields();
+                    this._resetDialogTabAndFields(); this._oDialog.open();
 
                 }.bind(this));
 
             } else {
-                this._oDialog.open();
+                this._resetDialogTabAndFields();
+                this._resetDialogTabAndFields(); this._oDialog.open();
             }
         }
 

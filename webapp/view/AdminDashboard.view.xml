@@ -3,14 +3,14 @@
     xmlns="sap.m"
     xmlns:mvc="sap.ui.core.mvc">
     <Page title="Admin Dashboard">
-        <HBox width="100%">
-            <VBox width="30%" class="sapUiSmallMargin">
+        <HBox width="100%" wrap="Wrap">
+            <VBox width="{= ${device>/system/phone} ? '100%' : '30%'}" class="sapUiSmallMargin">
                 <Title text="Queues" />
                 <List mode="SingleSelectMaster">
                     <StandardListItem title="ConfRoomBooking_Admin" selected="true"/>
                 </List>
             </VBox>
-            <VBox width="70%" class="sapUiSmallMargin">
+            <VBox width="{= ${device>/system/phone} ? '100%' : '70%'}" class="sapUiSmallMargin">
                 <Title text="Pending Final Approvals" />
                 <Table items="{
                     path: '/bookings',

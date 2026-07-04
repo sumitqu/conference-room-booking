@@ -1,0 +1,181 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+
+    <Dialog
+        title="Conference Room Booking Approval"
+        contentWidth="1200px"
+        contentHeight="700px"
+        draggable="true"
+        resizable="true">
+
+        <HBox width="100%" height="100%">
+
+            <!-- LEFT SIDE -->
+            <VBox width="70%">
+
+                <f:SimpleForm>
+
+                    <Label text="Reference Number"/>
+                    <Input value="{referenceNo}" editable="false"/>
+
+                    <Label text="Date Of Initiation"/>
+                    <Input value="{date}" editable="false"/>
+
+                </f:SimpleForm>
+
+                <IconTabBar>
+
+                    <items>
+
+                        <IconTabFilter text="Application Form">
+                        </IconTabFilter>
+
+                        <IconTabFilter text="Action To Be Taken">
+
+                            <f:SimpleForm
+                                editable="true"
+                                layout="ResponsiveGridLayout"
+                                columnsL="2"
+                                columnsM="2"
+                                class="sapUiSmallMargin">
+
+                                <Label text="Action *"/>
+
+                                <Select
+                                    id="approvalAction"
+                                    selectedKey=""
+                                    change="onApprovalActionChange">
+                                    <items>
+                                        <core:Item
+                                            key=""
+                                            text="--Select Action--"/>
+                                        <core:Item
+                                            key="APPROVE"
+                                            text="Approve and Forward"/>
+
+                                        <core:Item
+                                            key="REJECT"
+                                            text="Reject"/>
+                                    </items>
+                                </Select>
+
+                                <Label text="Admin Name *"/>
+
+                                <Select
+                                    id="adminSelect"
+                                    selectedKey=""
+                                    enabled="false">
+                                    <items>
+                                        <core:Item
+                                            key=""
+                                            text="--Select Admin--"/>
+                                        <core:Item
+                                            key="admin1"
+                                            text="Krishna Dalai"/>
+                                    </items>
+                                </Select>
+
+                                <Label text="Remarks *"/>
+
+                                <TextArea
+                                    id="approvalRemarks"
+                                    rows="5"/>
+
+                            </f:SimpleForm>
+
+                        </IconTabFilter>
+
+                        <IconTabFilter text="E-Mail Notification">
+                        </IconTabFilter>
+
+                    </items>
+
+                </IconTabBar>
+                <Title
+                    text="Decision History"
+                    level="H4"
+                    class="sapUiSmallMarginTop sapUiSmallMarginBegin"/>
+
+                <Table
+                    id="decisionHistoryTable"
+                    class="sapUiSmallMargin"
+                    growing="true">
+
+                    <columns>
+
+                        <Column>
+                            <Text text="User"/>
+                        </Column>
+
+                        <Column>
+                            <Text text="Role"/>
+                        </Column>
+
+                        <Column>
+                            <Text text="Action"/>
+                        </Column>
+
+                        <Column>
+                            <Text text="Remarks"/>
+                        </Column>
+
+                        <Column>
+                            <Text text="Date"/>
+                        </Column>
+
+                    </columns>
+
+                    <items>
+
+                        <ColumnListItem>
+
+                            <cells>
+
+                                <Text text="Sumit Singh"/>
+
+                                <Text text="Employee"/>
+
+                                <Text text="Submitted"/>
+
+                                <Text text="Booking Created"/>
+
+                                <Text text="03-Jul-2026"/>
+
+                            </cells>
+
+                        </ColumnListItem>
+
+                    </items>
+
+                </Table>
+
+            </VBox>
+
+            <!-- RIGHT SIDE -->
+            <VBox width="30%">
+
+                <Title text="Documents"/>
+
+                <List id="documentList"/>
+
+            </VBox>
+
+        </HBox>
+            <beginButton>
+                <Button
+                    text="Submit"
+                    type="Emphasized"
+                    press="onApprovalSubmit" />
+            </beginButton>
+
+            <endButton>
+                <Button
+                    text="Close"
+                    press="onCloseApprovalDialog" />
+            </endButton>
+
+    </Dialog>
+
+</core:FragmentDefinition>

@@ -5,10 +5,10 @@
 
     <Page title="HOD Dashboard">
 
-        <HBox width="100%">
+        <HBox width="100%" wrap="Wrap">
 
             <!-- ✅ LEFT: QUEUE LIST -->
-            <VBox width="30%" class="sapUiSmallMargin">
+            <VBox width="{= ${device>/system/phone} ? '100%' : '30%'}" class="sapUiSmallMargin">
 
                 <Title text="Queues" />
 
@@ -20,7 +20,7 @@
 
 
             <!-- ✅ RIGHT: REQUEST INBOX -->
-            <VBox width="70%" class="sapUiSmallMargin">
+            <VBox width="{= ${device>/system/phone} ? '100%' : '70%'}" class="sapUiSmallMargin">
 
                 <Title text="Pending Requests" />
 
@@ -65,21 +65,11 @@
                                 <Text text="{roomType}" />
                                 <Text text="{date}" />
                                 <Text text="{= ${startTime} + ' - ' + ${endTime} }" />
-                                <ObjectStatus text="{status}" />                                
-                                <HBox>
-
+                                <ObjectStatus text="{status}" />                          
                                     <Button
-                                        text="Approve"
-                                        type="Accept"
-                                        press=".onApproveBooking" />
-
-                                    <Button
-                                        text="Reject"
-                                        type="Reject"
-                                        press=".onRejectBooking"
-                                        class="sapUiSmallMarginBegin" />
-
-                                </HBox>
+                                        text="Open"
+                                        type="Emphasized"
+                                        press=".onOpenApprovalForm" />
 
                             </cells>
 

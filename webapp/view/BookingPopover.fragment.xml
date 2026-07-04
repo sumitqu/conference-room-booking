@@ -1,85 +1,72 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-
-    <Popover placement="Auto" contentWidth="300px">
-
+    <Popover placement="Auto" contentWidth="380px">
         <customHeader>
             <Bar>
                 <contentLeft>
                     <Title text="Booking Details"/>
                 </contentLeft>
                 <contentRight>
-                    <Button icon="sap-icon://decline" press="onClosePopover"/>
+                    <Button icon="sap-icon://decline" type="Transparent" press="onClosePopover"/>
                 </contentRight>
             </Bar>
         </customHeader>
-
-        <List items="{/}">
+        <List items="{bookingsList>/}">
             <items>
-
                 <CustomListItem>
-                    <VBox>
-
-                        <!-- ✅ HEADER ROW -->
-                        <HBox justifyContent="SpaceBetween" alignItems="Center">
-                            
-                            <HBox alignItems="Center" wrap="NoWrap">
-
-                                <core:Icon
-                                    src="{path:'status', formatter:'._getStatusIcon'}"
-                                    color="{path:'status', formatter:'._getStatusColor'}"
-                                    class="sapUiTinyMarginnyMarginEnd" />
-
-                                <Text 
-                                    text="{title}"
-                                    wrapping="false"
-                                    class="sapUiTinyMarginEnd" />
-
-                                <Text 
-                                    text="{= ${roomType} + ' | ' + ${startTime} + ' - ' + ${endTime} }"
-                                    class="sapUiTinyMarginEnd"/>
-                            </HBox>
-
-                            <!-- ✅ ACTION BUTTONS -->
-                            <HBox>
-                                <Button
-                                    text="Edit"
-                                    type="Transparent"
-                                    press="onEditBooking"
-                                    enabled="{= ${status} === &quot;NEW&quot; }" />
-
-                                <Button
-                                    text="Cancel"
-                                    type="Negative"
-                                    press="onCancelSingleBooking"
-                                    enabled="{= ${status} !== &quot;CANCELLED&quot; &amp;&amp; ${status} !== &quot;ADMIN_APPROVED&quot; }" />
-
-                                <Button
-                                    text="Approve"
-                                    type="Accept"
-                                    press="onApproveBooking"
-                                    visible="{=
-                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
-                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
-                                    }" />
-
-                                <Button
-                                    text="Reject"
-                                    type="Reject"
-                                    press="onRejectBooking"
-                                    visible="{=
-                                        (${status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) || 
-                                        (${status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
-                                    }" />
-                            </HBox>
-
+                    <VBox class="sapUiSmallMargin">
+                        <!-- ✅ TITLE + STATUS ROW -->
+                        <HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginBottom">
+                            <Text
+                                text="{bookingsList>title}"
+                                wrapping="false"
+                                class="sapUiFontHeader5" />
+                            <ObjectStatus
+                                text="{bookingsList>status}"
+                                icon="{path:'bookingsList>status', formatter:'._getStatusIcon'}"
+                                state="{path:'bookingsList>status', formatter:'._getStatusState'}" />
                         </HBox>
 
+                        <!-- ✅ ROOM + TIME ROW -->
+                        <Text
+                            text="{= ${bookingsList>roomType} + ' | ' + ${bookingsList>startTime} + ' - ' + ${bookingsList>endTime} }"
+                            class="sapUiTinyMarginBottom" />
+
+                        <!-- ✅ ACTION BUTTONS -->
+                        <HBox class="sapUiSmallMarginTop" wrap="Wrap">
+                            <Button
+                                text="Edit"
+                                type="Transparent"
+                                press="onEditBooking"
+                                enabled="{= ${bookingsList>status} === &quot;NEW&quot; }"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="Cancel"
+                                type="Negative"
+                                press="onCancelSingleBooking"
+                                enabled="{= ${bookingsList>status} !== &quot;CANCELLED&quot; &amp;&amp; ${bookingsList>status} !== &quot;ADMIN_APPROVED&quot; }"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="Approve"
+                                type="Accept"
+                                press="onApproveBooking"
+                                visible="{=
+                                    (${bookingsList>status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) ||
+                                    (${bookingsList>status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                }"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="Reject"
+                                type="Reject"
+                                press="onRejectBooking"
+                                visible="{=
+                                    (${bookingsList>status} === &quot;NEW&quot; &amp;&amp; ${/currentView} === &quot;HOD&quot;) ||
+                                    (${bookingsList>status} === &quot;HOD_APPROVED&quot; &amp;&amp; ${/currentView} === &quot;ADMIN&quot;)
+                                }" />
+                        </HBox>
                     </VBox>
                 </CustomListItem>
-
             </items>
         </List>
-
         <footer>
             <Toolbar>
                 <Button
@@ -90,7 +77,5 @@
                 <Button text="Close" press="onClosePopover"/>
             </Toolbar>
         </footer>
-
     </Popover>
-
 </core:FragmentDefinition>

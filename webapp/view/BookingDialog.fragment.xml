@@ -10,9 +10,10 @@
         draggable="true"
         resizable="true"
         contentWidth="900px"
-        contentHeight="600px">
+        contentHeight="600px"
+        stretch="{device>/system/phone}">
 
-        <IconTabBar id="bookingTabs" expandable="false">
+        <IconTabBar id="bookingTabs" expandable="false" selectedKey="APPLICATION">
 
             <items>
 
@@ -20,7 +21,7 @@
                 <!-- ✅ TAB 1: APPLICATION FORM -->
                 <!-- ===================================================== -->
                 
-                <IconTabFilter text="Application Form">
+                <IconTabFilter text="Application Form" key="APPLICATION">
 
                     <f:SimpleForm
                         editable="true"
@@ -76,6 +77,7 @@
                                     class="sapUiSmallMarginEnd"/>
 
                                 <TimePicker
+                                    id="dlgStartTime"
                                     value="{/booking/startTime}"
                                     width="30%"/>
 
@@ -93,6 +95,7 @@
                                 class="sapUiSmallMarginEnd"/>
 
                             <TimePicker
+                                id="dlgEndTime"
                                 width="35%"
                                 value="{/booking/endTime}"
                                 class="sapUiSmallMarginEnd"/>
@@ -133,10 +136,37 @@
                 </IconTabFilter>
 
 
+
                 <!-- ===================================================== -->
-                <!-- ✅ TAB 2: ACTION -->
+                <!-- ✅ TAB 2: EMAIL -->
                 <!-- ===================================================== -->
-                <IconTabFilter text="Action To Be Taken">
+                <IconTabFilter text="E-Mail Notification" key="EMAIL">
+
+                    <VBox class="sapUiSmallMargin">
+
+                        <Label text="Mail To"/>
+                        <Input value="arun@example.com"/>
+
+                        <Label text="Mail CC"/>
+                        <Input value="hod@example.com"/>
+
+                        <Label text="Mail Subject"/>
+                        <Input value="Booking of Conference Room"/>
+
+                        <Label text="Mail Body"/>
+                        <TextArea rows="6"
+                            value="Hi Sir,
+                                    Please find the details along with this notification.
+
+                                    Regards,
+                                    ERP HR team CIL"/>
+                    </VBox>
+
+                </IconTabFilter>
+                <!-- ===================================================== -->
+                <!-- ✅ TAB 3: ACTION -->
+                <!-- ===================================================== -->
+                <IconTabFilter text="Action To Be Taken" key="ACTION">
 
                     <f:SimpleForm
                         editable="true"
@@ -189,33 +219,9 @@
 
                 </IconTabFilter>
 
-                <!-- ===================================================== -->
-                <!-- ✅ TAB 3: EMAIL -->
-                <!-- ===================================================== -->
-                <IconTabFilter text="E-Mail Notification">
 
-                    <VBox class="sapUiSmallMargin">
 
-                        <Label text="Mail To"/>
-                        <Input value="arun@example.com"/>
 
-                        <Label text="Mail CC"/>
-                        <Input value="hod@example.com"/>
-
-                        <Label text="Mail Subject"/>
-                        <Input value="Booking of Conference Room"/>
-
-                        <Label text="Mail Body"/>
-                        <TextArea rows="6"
-                            value="Hi Sir,
-Please find the details along with this notification.
-
-Regards,
-ERP HR team CIL"/>
-
-                    </VBox>
-
-                </IconTabFilter>
 
             </items>
 
@@ -225,11 +231,19 @@ ERP HR team CIL"/>
         <!-- ✅ FOOTER -->
         <!-- ===================================================== -->
         <beginButton>
-            <Button text="Submit" type="Emphasized" press="onSubmitBooking"/>
+            <Button
+                id="btnPrev"
+                text="Previous"
+                press="onPreviousTab"
+                visible="false" />
         </beginButton>
 
         <endButton>
-            <Button text="Cancel" press="onCancelDialog"/>
+            <Button
+                id="btnNext"
+                text="Next"
+                type="Emphasized"
+                press="onNextTab" />
         </endButton>
 
     </Dialog>

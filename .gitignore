@@ -8,3 +8,13 @@ mta-*
 resources
 archive.zip
 .*_mta_build_tmp
+gen/
+approuter/dist/
+approuter/node_modules/
+srv/node_modules/
+db/node_modules/
+*.sqlite
+*.sqlite-journal
+npm-debug.log*
+.npm/
+default-env.json
